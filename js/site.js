@@ -201,11 +201,11 @@
     const sec = $('#recent'), row = $('#recentRow'); if (!sec || !row) return;
     const items = loadRecent().map(byCode).filter(Boolean);
     if (items.length < 2) { sec.hidden = true; row.innerHTML = ''; return; }   // só aparece com 2+ vistos
-    row.innerHTML = items.map(p => `<button class="rcard" data-rec="${esc(p.codigo)}" type="button">
+    row.innerHTML = items.map(p => `<a class="rcard" href="${esc(prodURL(p))}" data-product="${esc(p.codigo)}">
       <span class="rcard__img">${p.imagem ? `<img src="${esc(p.imagem)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"/>` : ''}</span>
       <span class="rcard__name">${esc(p.nome)}</span>
       <span class="rcard__price">${money(p.preco)}</span>
-    </button>`).join('');
+    </a>`).join('');
     sec.hidden = false;
   }
   function renderGrupos() {
@@ -325,10 +325,10 @@
       ? `<div class="pcard__stepper" data-code="${esc(p.codigo)}"><button type="button" data-act="dec" aria-label="Diminuir quantidade de ${esc(p.nome)}">−</button><input data-act="qty" inputmode="numeric" aria-label="Quantidade de ${esc(p.nome)}" value="${q}"/><button type="button" data-act="inc" aria-label="Aumentar quantidade de ${esc(p.nome)}">+</button></div>`
       : `<button class="pcard__add" type="button" data-act="add" data-code="${esc(p.codigo)}">+ Adicionar</button>`;
     return `<article class="pcard ${q > 0 ? 'in' : ''}" data-code="${esc(p.codigo)}">
-      <div class="pcard__media">${p.selo ? `<span class="pcard__selo">${esc(p.selo)}</span>` : ''}<button class="pcard__fav ${favs.has(p.codigo) ? 'on' : ''}" data-act="fav" data-code="${esc(p.codigo)}" type="button" title="Favoritar" aria-label="Favoritar ${esc(p.nome)}" aria-pressed="${favs.has(p.codigo)}">♥</button><button class="pcard__cmp ${compare.has(p.codigo) ? 'on' : ''}" data-act="cmp" data-code="${esc(p.codigo)}" type="button" title="Comparar" aria-label="Comparar ${esc(p.nome)}" aria-pressed="${compare.has(p.codigo)}">⇄</button>${media}</div>
+      <div class="pcard__media">${p.selo ? `<span class="pcard__selo">${esc(p.selo)}</span>` : ''}<button class="pcard__fav ${favs.has(p.codigo) ? 'on' : ''}" data-act="fav" data-code="${esc(p.codigo)}" type="button" title="Favoritar" aria-label="Favoritar ${esc(p.nome)}" aria-pressed="${favs.has(p.codigo)}">♥</button><button class="pcard__cmp ${compare.has(p.codigo) ? 'on' : ''}" data-act="cmp" data-code="${esc(p.codigo)}" type="button" title="Comparar" aria-label="Comparar ${esc(p.nome)}" aria-pressed="${compare.has(p.codigo)}">⇄</button><a class="pcard-photo-link" href="${esc(prodURL(p))}" data-product="${esc(p.codigo)}" aria-label="Ver ${esc(p.nome)}">${media}</a></div>
       <div class="pcard__b">
         <span class="pcard__serie">${esc(p.serie || '')}</span>
-        <button class="pcard__name" type="button" data-act="detail" data-code="${esc(p.codigo)}">${esc(p.nome)}</button>
+        <a class="pcard__name" href="${esc(prodURL(p))}" data-product="${esc(p.codigo)}" data-act="detail">${esc(p.nome)}</a>
         ${p.disp ? `<span class="pcard__disp">📦 ${esc(p.disp)}</span>` : ''}
         <div class="pcard__sp"></div>
         <div class="pcard__price"><small>a partir de</small><b>${money(p.preco)}</b></div>
@@ -397,16 +397,38 @@
   /* ---------- eventos ---------- */
   document.addEventListener('input', e => {
     const code = e.target.closest('[data-code]')?.dataset.code;
-    if (e.target.dataset.act === 'qty' && code) { setQty(code, parseInt(e.target.value, 10) || 0); refreshCounts(); renderDrawer(); if (e.target.closest('.pcard')) renderGrid(); }
+    if (e.target.dataset.act === 'qty' && code) {
+      setQty(code, parseInt(e.target.value, 10) || 0);
+      refreshCounts();
+      renderDrawer();
+      if (e.target.closest('.pcard, #prodPage')) renderGrid();
+    }
   });
   document.addEventListener('click', e => {
+    const link = e.target.closest('a');
+    if (link && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0)) return;
+    if (link?.dataset.product) {
+      e.preventDefault();
+      openProd(link.dataset.product);
+      return;
+    }
+    if (link?.id === 'pmBack') {
+      e.preventDefault();
+      if (history.state?.catalogDepth) history.go(-history.state.catalogDepth);
+      else leaveForCatalog('#produtos');
+      return;
+    }
+    if (prodCode && link?.hash && !link.dataset.catalog && ['#topo', '#contato'].includes(link.hash)) {
+      e.preventDefault();
+      leaveForCatalog(link.hash);
+      return;
+    }
     const act = e.target.dataset.act;
     const codeEl = e.target.closest('[data-code]');
     const code = codeEl && codeEl.dataset.code;
     const catLink = e.target.closest('[data-catalog]');
-    if (catLink) { e.preventDefault(); openCatalog(); closeMenu(); const el = document.getElementById('produtos'); if (el) el.scrollIntoView({ behavior: motionReduced() ? 'auto' : 'smooth' }); return; }
+    if (catLink) { e.preventDefault(); if (prodCode) { leaveForCatalog('#produtos'); return; } openCatalog(); closeMenu(); const el = document.getElementById('produtos'); if (el) el.scrollIntoView({ behavior: motionReduced() ? 'auto' : 'smooth' }); return; }
     if (e.target.closest('[data-cact="orc"]')) { e.preventDefault(); askOrc(); return; }
-    if (act === 'detail' && code) { openProd(code); return; }
     if (act === 'cmp' && code) { toggleCompare(code); return; }
     if (act === 'fav' && code) { toggleFav(code); return; }
     if (act === 'add' && code) { setQty(code, 1); syncAll(); toast('Adicionado ao orçamento'); return; }
@@ -418,11 +440,10 @@
     if (tp) { e.preventDefault(); goToTipo(tp.dataset.tipo, true, true); return; }
     if (e.target.closest('[data-dclose]')) closeDrawer();
     if (e.target.closest('[data-lclose]')) closeLead();
-    if (e.target.closest('[data-pclose]')) closeProd();
     if (e.target.closest('[data-mclose]')) closeMenu();
     // abrir detalhe do produto (clique no card, fora dos botões)
     const pc = e.target.closest('.pcard');
-    if (pc && !e.target.closest('button') && !e.target.closest('input')) openProd(pc.dataset.code);
+    if (pc && !e.target.closest('a,button,input')) openProd(pc.dataset.code);
   });
   $('#search').addEventListener('input', e => { query = e.target.value; shown = PAGE; renderGrid(); });
   $('#priceBand').addEventListener('change', e => { priceBand = e.target.value; shown = PAGE; renderGrid(); });
@@ -818,6 +839,7 @@
     if (target) target.scrollIntoView({ behavior: motionReduced() ? 'auto' : 'smooth' });
   }
   function afterNav(push, urlParam, scroll) {
+    if (prodCode) closeProductPage();
     openCatalog();
     if (push !== false) history[push === 'replace' ? 'replaceState' : 'pushState']({}, '', urlParam ? (BASE_URL + urlParam) : BASE_URL);
     renderSeries(); renderChips(); renderGrid(); renderLinhaHead();
@@ -907,122 +929,146 @@
       ? `<div class="pmodal__stepper" data-code="${esc(p.codigo)}"><button type="button" data-act="dec" aria-label="Diminuir quantidade de ${esc(p.nome)}">−</button><input data-act="qty" inputmode="numeric" aria-label="Quantidade de ${esc(p.nome)}" value="${q}"/><button type="button" data-act="inc" aria-label="Aumentar quantidade de ${esc(p.nome)}">+</button></div>`
       : `<button class="pmodal__add" data-act="add" data-code="${esc(p.codigo)}">+ Adicionar ao orçamento</button>`;
   }
-  // extrai o ID de um vídeo do YouTube (vários formatos de link)
-  function ytId(url) {
-    if (!url) return '';
-    const s = String(url).trim();
-    const m = s.match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/)([\w-]{11})/);
-    return m ? m[1] : (/^[\w-]{11}$/.test(s) ? s : '');
-  }
-  function galleryHTML(p) {
-    const imgs = [p.imagem, ...(Array.isArray(p.imagens) ? p.imagens : [])].filter(Boolean);
-    const vid = ytId(p.video);
-    const cover = imgs[0] || '';
-    const mainHTML = cover
-      ? `<img src="${esc(cover)}" alt="${esc(p.nome)}" decoding="async" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__plate))"/>`
-      : plate;
-    if (imgs.length <= 1 && !vid) return mainHTML;   // só uma imagem → sem miniaturas
-    const thumbs = imgs.map((u, i) => `<button class="pmthumb ${i === 0 ? 'on' : ''}" type="button" aria-label="Ver imagem ${i + 1} de ${esc(p.nome)}" data-img="${esc(u)}"><img src="${esc(u)}" alt="" loading="lazy" /></button>`).join('')
-      + (vid ? `<button class="pmthumb pmthumb--vid" type="button" aria-label="Assistir vídeo do equipamento" data-vid="${esc(vid)}"><img src="https://img.youtube.com/vi/${vid}/mqdefault.jpg" alt="vídeo" loading="lazy" /><span class="pmthumb__play">▶</span></button>` : '');
-    return `<div class="pmgal"><div class="pmgal__main" id="pmgalMain">${mainHTML}</div><div class="pmgal__thumbs">${thumbs}</div></div>`;
-  }
-  (function wireGallery() {
-    const media = $('#pmMedia'); if (!media) return;
-    media.addEventListener('click', e => {
-      const main = $('#pmgalMain'); if (!main) return;
-      const it = e.target.closest('[data-img]'), vt = e.target.closest('[data-vid]');
-      if (it) { main.innerHTML = `<img src="${esc(it.dataset.img)}" alt="" decoding="async" />`; }
-      else if (vt) { main.innerHTML = `<div class="pmgal__video"><iframe src="https://www.youtube.com/embed/${esc(vt.dataset.vid)}?autoplay=1&rel=0" title="Vídeo do produto" frameborder="0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>`; }
-      else return;
-      $$('.pmthumb', media).forEach(t => t.classList.toggle('on', t === (it || vt)));
-    });
-  })();
-  // produtos relacionados (mesma linha primeiro, depois mesmo tipo) no modal
+  // Sugestões do catálogo priorizam outros equipamentos da mesma linha.
   function relatedTo(p) {
-    const pool = PRODUCTS.filter(x => x.codigo !== p.codigo && x.preco > 0);
+    const modelName = normName(p.nomeEn || p.nome);
+    const pool = PRODUCTS.filter(x => x.codigo !== p.codigo && x.preco > 0 && normName(x.nomeEn || x.nome) !== modelName);
     const sameSerie = pool.filter(x => (x.serie || '') === (p.serie || '') && p.serie);
     const sameTipo = pool.filter(x => x.tipo === p.tipo && !sameSerie.includes(x));
     const rest = pool.filter(x => !sameSerie.includes(x) && !sameTipo.includes(x));
     return sameSerie.concat(sameTipo, rest).slice(0, 4);
   }
   function renderRelated(p) {
-    const box = $('#pmRel'), grid = $('#pmRelGrid'); if (!box || !grid) return;
-    const rel = relatedTo(p);
-    if (!rel.length) { box.hidden = true; grid.innerHTML = ''; return; }
-    grid.innerHTML = rel.map(x => `<button class="pmrel" data-rel="${esc(x.codigo)}" type="button">
-      <span class="pmrel__img">${x.imagem ? `<img src="${esc(x.imagem)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"/>` : ''}</span>
-      <span class="pmrel__name">${esc(x.nome)}</span>
-      <span class="pmrel__price">${money(x.preco)}</span>
-    </button>`).join('');
-    box.hidden = false;
+    const box = $('#pmRelated'), grid = $('#pmRelGrid');
+    const items = relatedTo(p);
+    box.hidden = !items.length;
+    grid.innerHTML = items.map(x => `<article class="pmrel-item">
+      <a class="pmrel" href="${esc(prodURL(x))}" data-product="${esc(x.codigo)}">
+        <span class="pmrel__img">${x.imagem ? `<img src="${esc(x.imagem)}" alt="" loading="lazy" />` : ''}</span>
+        <span class="pmrel__name">${esc(x.nome)}</span>
+        <span class="pmrel__price">${money(x.preco)}</span>
+      </a>
+      <div class="pmrel-controls">${prodCtrlHTML(x)}</div>
+    </article>`).join('');
   }
-  function openProd(code, push) {
-    const p = byCode(code); if (!p) return;
-    openCatalog();
+
+  function showProductPage(code) {
     prodCode = code;
-    pushRecent(code);
-    $('#pmMedia').innerHTML = galleryHTML(p);
-    $('#pmSerie').textContent = (p.selo ? p.selo + ' · ' : '') + (p.serie || '');
+    $('#conteudo').hidden = true;
+    $('#prodPage').hidden = false;
+    document.body.classList.add('product-view');
+    closeMenu();
+    closeLinhasDrop();
+    $('#pmBack').href = history.state?.catalogUrl || BASE_URL + '#produtos';
+  }
+
+  function renderProduct(p) {
+    $('#pmContent').hidden = false;
+    $('#pmStatus').hidden = true;
+    $('#pmCrumb').textContent = p.codigo;
+    $('#pmSerie').textContent = [p.selo, p.serie].filter(Boolean).join(' · ');
     $('#pmNome').textContent = p.nome;
-    $('#pmDims').textContent = p.dims ? 'Dimensões: ' + p.dims + ' mm' : '';
-    const dispEl = $('#pmDisp');
-    if (dispEl) { if (p.disp) { dispEl.textContent = '📦 ' + p.disp; dispEl.hidden = false; } else { dispEl.hidden = true; } }
+    $('#pmCode').textContent = 'Modelo ' + p.codigo;
     $('#pmDesc').innerHTML = prodDescHTML(p);
+    const size = String(p.dims || '').trim();
+    const specs = [['Linha', p.serie], ['Modelo', p.codigo],
+      ['Dimensões', size && (/^[\d\s.,×xX*]+$/.test(size) ? size + ' mm' : size)],
+      ['Disponibilidade', p.disp]];
+    $('#pmSpecs').innerHTML = specs.filter(([, value]) => value).map(([label, value]) =>
+      `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('');
     $('#pmPrice').textContent = money(p.preco);
     const maxN = Math.max(1, Math.floor(PARAMS.parcelasMax || 48));
-    $('#pmParc').textContent = `ou ${maxN}× de ${money(p.preco / maxN)}`;
-    $('#pmCtrl').innerHTML = prodCtrlHTML(p);
+    $('#pmPay').textContent = `Em até ${maxN}× de ${money(p.preco / maxN)}`;
+    $('#pmCart').innerHTML = prodCtrlHTML(p);
+    const phone = String(SITEINFO.whatsapp || SITE.whatsapp || '').replace(/\D/g, '');
+    const message = `Olá! Gostaria de um orçamento para ${p.nome} (modelo ${p.codigo}). ${prodURL(p)}`;
+    const contact = $('#pmWhats');
+    contact.hidden = !phone;
+    contact.href = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+    window.TorqueProductFeedback.render($('#pmFeedback'), p, {
+      whatsapp: phone, depoimentos: SITEINFO.depoimentos,
+      faq: SITEINFO.faq?.length ? SITEINFO.faq : DEFAULT_FAQ.filter(item => item.produto)
+    });
+    window.TorqueProductGallery.render($('#pmMedia'), p);
     renderRelated(p);
-    $('#prodModal').hidden = false; document.body.style.overflow = 'hidden';
-    $('.pmodal__card').scrollTop = 0;
     applyProdMeta(p);
-    if (push !== false && currentCode() !== code) history.pushState({ prod: code }, '', prodURL(p));
   }
-  function closeProdDOM() {
-    $('#prodModal').hidden = true; prodCode = null;
-    restoreMeta();
-    if (!$('#drawer').hidden || !$('#leadModal').hidden) return;
-    document.body.style.overflow = '';
-  }
-  function closeProd() {
-    if (currentCode()) history.replaceState({}, '', BASE_URL);
-    closeProdDOM();
-  }
-  function refreshProd() { if (prodCode) { const p = byCode(prodCode); if (p) $('#pmCtrl').innerHTML = prodCtrlHTML(p); } }
 
-  // botão voltar/avançar do navegador sincroniza o modal com a URL
+  let catalogLoaded = false;
+  function openProd(code, push = true) {
+    const p = byCode(code);
+    if (!p && push) return;
+    if (push && currentCode() !== code) {
+      const last = history.state || {};
+      if (!prodCode) history.replaceState({ ...last, returnCode: code, scrollY }, '', location.href);
+      history.pushState({
+        catalogDepth: prodCode ? (last.catalogDepth ? last.catalogDepth + 1 : 0) : 1,
+        catalogUrl: prodCode ? last.catalogUrl : location.href
+      }, '', prodURL(p));
+    }
+    showProductPage(code);
+    if (p) {
+      pushRecent(code);
+      renderProduct(p);
+      $('#pmNome').focus({ preventScroll: true });
+    } else {
+      window.TorqueProductGallery.close();
+      $('#pmCrumb').textContent = code;
+      $('#pmContent').hidden = true;
+      const status = $('#pmStatus');
+      status.textContent = catalogLoaded ? 'Equipamento indisponível. Volte ao catálogo para ver outros modelos.' : 'Carregando equipamento…';
+      status.hidden = false;
+      document.title = catalogLoaded ? 'Equipamento indisponível · Torque Fitness' : 'Equipamento · Torque Fitness';
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function closeProductPage() {
+    window.TorqueProductGallery.close();
+    $('#prodPage').hidden = true;
+    $('#conteudo').hidden = false;
+    document.body.classList.remove('product-view');
+    prodCode = null;
+    restoreMeta();
+  }
+  function leaveForCatalog(hash) {
+    history.pushState({}, '', BASE_URL + hash);
+    closeProductPage();
+    goToLinha('all', false, false);
+    $(hash)?.scrollIntoView({ behavior: 'instant' });
+  }
+  function refreshProd() {
+    const p = prodCode && byCode(prodCode);
+    if (!p) return;
+    $('#pmCart').innerHTML = prodCtrlHTML(p);
+    renderRelated(p);
+  }
+
   window.addEventListener('popstate', () => {
     const code = currentCode();
-    if (code && byCode(code)) { if (prodCode !== code) openProd(code, false); }
-    else if (prodCode) closeProdDOM();
-    const tp = currentTipo(), ln = currentLinha();        // voltar/avançar troca a vista
-    if (tp) { if (filterTipo !== tp) goToTipo(tp, false, false); }
-    else if (ln) { if (filterSerie !== ln || filterTipo !== 'all') goToLinha(ln, false, false); }
-    else if (filterSerie !== 'all' || filterTipo !== 'all') goToLinha('all', false, false);
+    if (code) { openProd(code, false); return; }
+    if (prodCode) { closeProductPage(); openCatalog(); }
+    const tp = currentTipo(), ln = currentLinha();
+    if (tp && filterTipo !== tp) goToTipo(tp, false, false);
+    else if (ln && filterSerie !== ln) goToLinha(ln, false, false);
+    else if (!tp && !ln && (filterSerie !== 'all' || filterTipo !== 'all')) goToLinha('all', false, false);
+    applyCategoryMeta();
+    if (history.state?.returnCode) {
+      const { returnCode, scrollY: savedScroll } = history.state;
+      // A restauração nativa de fragmentos termina após o evento popstate.
+      setTimeout(() => {
+        if (currentCode() || history.state?.returnCode !== returnCode) return;
+        const card = $('.pcard__name[data-product="' + CSS.escape(returnCode) + '"]');
+        card?.focus({ preventScroll: true });
+        window.scrollTo({ top: savedScroll, behavior: 'instant' });
+      }, 0);
+    }
   });
-
-  // compartilhar (Web Share API no celular; copia o link no desktop)
-  // pedir este produto no WhatsApp (mensagem já com nome/código/preço)
-  const wppProdBtn = $('#pmWpp');
-  if (wppProdBtn) wppProdBtn.addEventListener('click', () => {
-    if (!prodCode) return; const p = byCode(prodCode); if (!p) return;
-    const n = String(SITEINFO.whatsapp || SITE.whatsapp || '').replace(/\D/g, '');
-    const txt = encodeURIComponent(`Olá! Tenho interesse no equipamento *${p.nome}*${p.codigo ? ` (${p.codigo})` : ''} — ${money(p.preco)}. Pode me passar mais informações?`);
+  $('#pmWhats').addEventListener('click', () => {
+    const p = byCode(prodCode);
+    if (!p) return;
     if (window.fbq) try { fbq('track', 'Lead', { content_name: p.nome }); } catch (e) {}
     if (window.gtag) try { gtag('event', 'contact', { item_name: p.nome }); } catch (e) {}
-    window.open(n ? `https://wa.me/${n}?text=${txt}` : `https://wa.me/?text=${txt}`, '_blank');
-  });
-  // clicar num produto relacionado abre o detalhe dele
-  const relGrid = $('#pmRelGrid');
-  if (relGrid) relGrid.addEventListener('click', e => {
-    const b = e.target.closest('[data-rel]'); if (!b) return;
-    openProd(b.dataset.rel, true);
-  });
-  // clicar num "visto recentemente" abre o detalhe
-  const recRow = $('#recentRow');
-  if (recRow) recRow.addEventListener('click', e => {
-    const b = e.target.closest('[data-rec]'); if (!b) return;
-    openProd(b.dataset.rec, true);
   });
   const shareBtn = $('#pmShare');
   if (shareBtn) shareBtn.addEventListener('click', async () => {
@@ -1048,7 +1094,7 @@
   // depoimentos (prova social)
   function renderDepo() {
     const sec = $('#depoimentos'); if (!sec) return;
-    const arr = Array.isArray(SITEINFO.depoimentos) ? SITEINFO.depoimentos : [];
+    const arr = (Array.isArray(SITEINFO.depoimentos) ? SITEINFO.depoimentos : []).filter(d => d && !d.codigoProduto);
     // Exibe somente depoimentos cadastrados no catálogo publicado.
     if (!arr.length) { sec.hidden = true; return; }
     sec.hidden = false;
@@ -1089,14 +1135,14 @@
   // Perguntas frequentes padrão (baseadas nas dúvidas mais comuns em sites de
   // equipamentos de academia). Usadas quando o admin ainda não publicou as suas.
   const DEFAULT_FAQ = [
-    { q: 'A Torque Fitness atende todo o Brasil?', a: 'Sim, atendemos todo o Brasil — de capitais a cidades do interior. O frete entra no orçamento de acordo com a cidade de entrega.' },
+    { produto: true, q: 'A Torque Fitness atende todo o Brasil?', a: 'Sim, atendemos todo o Brasil — de capitais a cidades do interior. O frete entra no orçamento de acordo com a cidade de entrega.' },
     { q: 'Qual é o prazo de entrega dos equipamentos?', a: 'Os equipamentos são fabricados sob encomenda, com prazo médio de 100 a 120 dias após a confirmação do pedido. O prazo exato vai detalhado na sua proposta.' },
     { q: 'Os equipamentos têm garantia?', a: 'Sim. Todos os equipamentos têm 1 ano de garantia contra defeitos de fabricação.' },
-    { q: 'Como funciona o parcelamento e quais as formas de pagamento?', a: 'Trabalhamos com diversas formas de pagamento e parcelamento, definidas conforme a análise e validação de crédito. Fale com o nosso time para encontrar a melhor condição para o seu caso.' },
+    { produto: true, q: 'Como funciona o parcelamento e quais as formas de pagamento?', a: 'Trabalhamos com diversas formas de pagamento e parcelamento, definidas conforme a análise e validação de crédito. Fale com o nosso time para encontrar a melhor condição para o seu caso.' },
     { q: 'Vocês ajudam a montar a academia (mix de equipamentos e layout)?', a: 'Sim. Temos parcerias com escritórios de arquitetura e empreiteiras para ajudar no layout, na obra e na montagem da academia — do projeto à instalação dos equipamentos.' },
     { q: 'Qual o investimento para montar uma academia?', a: 'O investimento depende principalmente da metragem (m²) da academia, do público e do mix de equipamentos. Monte um orçamento aqui no site ou fale conosco para uma estimativa sob medida.' },
     { q: 'Os equipamentos são para uso profissional e intenso?', a: 'Sim. Todos os nossos equipamentos são desenvolvidos para uso profissional e intenso, prontos para a alta rotatividade de uma academia comercial.' },
-    { q: 'Vocês oferecem assistência técnica e reposição de peças?', a: 'Sim, oferecemos assistência técnica e reposição de peças das nossas linhas. Em caso de necessidade, fale com o nosso atendimento com o código do equipamento em mãos.' },
+    { produto: true, q: 'Vocês oferecem assistência técnica e reposição de peças?', a: 'Sim, oferecemos assistência técnica e reposição de peças das nossas linhas. Em caso de necessidade, fale com o nosso atendimento com o código do equipamento em mãos.' },
     { q: 'Vendem para pessoa física ou apenas para empresas (CNPJ)?', a: 'Atendemos tanto CNPJ quanto CPF — academias, empresas, personal trainers e pessoa física.' },
     { q: 'Como faço um orçamento?', a: 'É só entrar em contato pelo WhatsApp ou montar o seu orçamento aqui mesmo no site, escolhendo os equipamentos no catálogo. Nosso time retorna com valores, prazos e condições.' }
   ];
@@ -1715,7 +1761,7 @@
     const c = popupCupom(); if (!c) return;
     let seen = 0; try { seen = +localStorage.getItem(PROMO_KEY) || 0; } catch (e) {}
     if (Date.now() - seen < 2 * 864e5) return;   // não repete por 2 dias
-    if (!$('#drawer').hidden || !$('#leadModal').hidden || !$('#prodModal').hidden || currentCode()) return;   // não atrapalha outra ação
+    if (!$('#drawer').hidden || !$('#leadModal').hidden || currentCode()) return;   // não atrapalha outra ação
     const m = $('#promoModal'); if (!m) return;
     promoDone = true;
     const d = $('#promoDesc'); if (d) d.textContent = `${c.desconto}% de desconto no seu primeiro orçamento`;
@@ -1779,7 +1825,7 @@
     // chegada com #produtos (links de outras páginas): revela o catálogo antes de rolar
     const hashProd = location.hash === '#produtos';
     if (hashProd) openCatalog();
-    if (tp || dl || hashProd || fv) setTimeout(scrollToCatalog, 250);
+    if (tp || dl || hashProd || fv) setTimeout(() => { if (!currentCode()) scrollToCatalog(); }, 250);
   })();
 
   // catálogo ao vivo: lê o catalog.json publicado pelo app (bucket público) e
@@ -1798,7 +1844,6 @@
       const live = items
         .filter(p => p && p.preco > 0 && !p.oculto)
         .map(p => ({ id: p.id, codigo: p.codigo || '', nome: p.nome || '', serie: p.serie || 'Geral', tipo: p.tipo || 'maquina', grupo: p.grupo || '', imagem: p.imagem || '', imagens: Array.isArray(p.imagens) ? p.imagens : [], video: p.video || '', dims: p.dims || '', disp: p.disp || '', selo: p.selo || '', preco: Number(p.preco) || 0 }));
-      if (!live.length) return;
       // Correção pontual (jul/2026): a 1ª leva da A5 foi publicada com preço
       // estimado; enquanto o catálogo remoto não for republicado corrigido, o
       // site troca pelo preço da fórmula oficial (mesmo mapa do app).
@@ -1809,7 +1854,7 @@
       });
       // produtos novos embutidos no app (ex.: série recém-lançada) que o
       // catálogo publicado ainda não tem continuam visíveis no site
-      const codigosLive = new Set(live.map(p => p.codigo).filter(Boolean));
+      const codigosLive = new Set(items.filter(Boolean).map(p => p.codigo).filter(Boolean));
       ((DATA && DATA.products) || []).forEach(p => {
         if (!p.codigo || codigosLive.has(p.codigo)) return;
         live.push({ id: 'seed-' + p.codigo, codigo: p.codigo, nome: p.nomeEn || p.nome || '', serie: p.serie || 'Geral', tipo: p.tipo || 'maquina', grupo: p.grupo || '', imagem: p.imagem || '', imagens: [], video: '', dims: p.dims || '', disp: '', selo: p.selo || '', preco: Number(p.preco) || 0 });
@@ -1827,6 +1872,13 @@
 
     } catch (e) { /* offline ou bucket vazio → mantém o catálogo embutido */ }
     finally {
+      catalogLoaded = true;
+      const code = currentCode();
+      if (code) {
+        const p = byCode(code);
+        if (p && updated) renderProduct(p);
+        else if (!p) openProd(code, false);
+      }
       const status = $('#catalogStatus');
       if (status) {
         status.hidden = updated;
@@ -1854,11 +1906,6 @@
   })();
 
   // deep-link: se a URL já vier com ?p=codigo, abre o produto direto
-  (function initDeepLink() {
-    const code = currentCode();
-    if (code && byCode(code)) {
-      history.replaceState({ prod: code }, '', prodURL(byCode(code)));
-      openProd(code, false);
-    }
-  })();
+  const initialCode = currentCode();
+  if (initialCode) openProd(initialCode, false);
 })();

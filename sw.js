@@ -6,13 +6,17 @@
    Chamadas externas (Supabase, CDN, fontes) passam direto pela rede.
    Suba o número da versão ao mudar a estratégia.
    ============================================================ */
-const CACHE = 'torque-app-v9-series-training';
+const CACHE = 'torque-app-v10-product-pages';
 const SHELL = [
   './index.html',
   './css/site.css?v=20260718d',
   './css/premium.css?v=20261122b',
   './js/premium.js?v=20260905',
-  './js/site.js?v=20261122e',
+  './css/product-page.css?v=20261205',
+  './css/product-gallery.css?v=20261205',
+  './js/product-gallery.js?v=20261205',
+  './js/product-feedback.js?v=20261205',
+  './js/site.js?v=20261205',
   './js/config.js?v=20260718d',
   './js/products.js?v=20260718d',
   './js/nomes.js?v=20260718d',
@@ -23,7 +27,7 @@ const SHELL = [
   './js/cloud.js?v=20261122fx',
   './js/products.js',
   './js/secure.js',
-  './js/app.js?v=20261122fx',
+  './js/app.js?v=20261205',
   './assets/logo-torque.svg',
   './assets/hero-torque-fitness.jpg',
   './icons/icon-192.png',
