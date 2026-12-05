@@ -21,7 +21,8 @@ concurrency:
 
 jobs:
   review:
-    runs-on: ubuntu-latest
+    # O Playwright 1.57 utilizado abaixo distribui Chromium para Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - name: Check out storefront
