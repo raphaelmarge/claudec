@@ -1,0 +1,227 @@
+.tpg {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 12px;
+}
+
+.tpg__stage {
+  display: grid;
+  position: relative;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid #dfdbe4;
+  border-radius: 18px;
+  background: #fff;
+  touch-action: pan-y pinch-zoom;
+}
+
+.tpg .tpg__stage img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: auto;
+  object-fit: contain;
+}
+
+.tpg__no-photo {
+  color: #605c66;
+  font-size: .9rem;
+}
+
+.tpg__count {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: #201b29e6;
+  color: #fff;
+  font: 600 .72rem var(--font-mono, monospace);
+  letter-spacing: .035em;
+}
+
+.tpg__rail {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 3px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+.tpg__thumb {
+  flex: 0 0 62px;
+  width: 62px;
+  height: 54px;
+  padding: 2px;
+  overflow: hidden;
+  cursor: pointer;
+  scroll-snap-align: start;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.tpg .tpg__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.tpg__thumb[aria-pressed="true"] {
+  border-color: var(--violet-600, #8958ee);
+  box-shadow: 0 0 0 1px var(--violet-600, #8958ee);
+}
+
+.tpg-bubble {
+  position: fixed;
+  z-index: 44;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #bca0ec;
+  border-radius: 40px;
+  padding: 3px 13px 3px 3px;
+  gap: 8px;
+  background: #20172d;
+  color: #fff;
+  box-shadow: 0 6px 24px #130c2552;
+  text-decoration: none;
+  cursor: pointer;
+  font: 700 .76rem var(--font-body, sans-serif);
+}
+
+.tpg-bubble__circle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #574272;
+}
+
+.tpg-bubble__circle img,
+.tpg-bubble__circle video {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .72;
+}
+
+.tpg-bubble__play {
+  z-index: 1;
+  width: 0;
+  height: 0;
+  margin-left: 3px;
+  border-top: 7px solid transparent;
+  border-bottom: 7px solid transparent;
+  border-left: 11px solid #fff;
+  filter: drop-shadow(0 1px 3px #000);
+}
+
+html:has(.tpg-video[open]) {
+  overflow: hidden;
+}
+
+.tpg-video {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  width: min(460px, calc(100% - 32px));
+  max-width: none;
+  height: min(820px, calc(100vh - 32px));
+  height: min(820px, calc(100dvh - 32px));
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #554661;
+  border-radius: 20px;
+  background: #100e14;
+  color: #fff;
+  box-shadow: 0 24px 80px #0008;
+}
+
+.tpg-video[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.tpg-video::backdrop {
+  background: #09070eeb;
+}
+
+.tpg-video__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px 8px 18px;
+}
+
+.tpg-video__head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-title, sans-serif);
+}
+
+.tpg-video__close {
+  flex: 0 0 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #73667d;
+  border-radius: 50%;
+  background: #271f30;
+  color: #fff;
+  font-size: 1.45rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tpg-video__player {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #09080a;
+  object-fit: contain;
+}
+
+.tpg-video__link {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  color: #deccff;
+  font-size: .84rem;
+}
+
+@media (max-width: 600px) {
+  .tpg__stage { border-radius: 14px; }
+  .tpg-bubble { left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .tpg-bubble__circle { width: 44px; height: 44px; }
+  .tpg-video {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+  }
+}
+
+@media print {
+  .tpg-bubble, .tpg-video, .tpg__rail { display: none; }
+}

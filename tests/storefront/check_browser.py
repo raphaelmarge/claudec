@@ -6,9 +6,11 @@ from threading import Thread
 from urllib.parse import urlsplit
 import json
 import os
+import re
 import sys
 import traceback
 from playwright.sync_api import sync_playwright, expect
+from check_product_feedback import check as check_product_feedback
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'test-results'
@@ -57,7 +59,7 @@ with sync_playwright() as p:
             page.on('pageerror', lambda error: errors.append(str(error)))
             for filename in PAGES:
                 page.goto(BASE+'/'+filename, wait_until='networkidle')
-                expect(page.locator('main h1')).to_have_count(1)
+                expect(page.get_by_role('heading',level=1)).to_have_count(1)
                 expect(page.locator('.tf-footer')).to_be_visible()
                 no_overflow(page)
                 if filename == 'index.html':
@@ -90,11 +92,13 @@ with sync_playwright() as p:
         product=page.locator('.pcard[data-code="A701"]')
         product.locator('[data-act=detail]').focus()
         page.keyboard.press('Enter')
-        expect(page.locator('#prodModal')).to_be_visible()
+        expect(page.locator('#prodPage')).to_be_visible()
         assert '?p=A701' in page.url
         expect(page.locator('#pmNome')).not_to_be_empty()
-        page.keyboard.press('Escape')
-        expect(page.locator('#prodModal')).to_be_hidden()
+        expect(page.locator('#conteudo')).to_be_hidden()
+        page.locator('#pmBack').click()
+        expect(page.locator('#prodPage')).to_be_hidden()
+        expect(page.locator('#search')).to_have_value('A701')
         product.locator('[data-act=add]').click()
         expect(page.locator('#cartCount')).to_have_text('1')
         product.locator('[data-act=inc]').click()
@@ -148,11 +152,14 @@ with sync_playwright() as p:
         no_overflow(page)
         page.locator('#produtos').screenshot(path=str(OUT/'catalog-390.png'))
         page.goto(BASE+'/?p=A701',wait_until='networkidle')
-        expect(page.locator('#prodModal')).to_be_visible()
-        page.locator('.pmodal__card').screenshot(path=str(OUT/'product-390.png'))
+        expect(page.locator('#prodPage')).to_be_visible()
+        page.locator('#prodPage .product-hero').screenshot(path=str(OUT/'product-390.png'))
         expect(page.locator('#pmMedia img').first).to_be_visible()
         assert page.locator('#pmMedia img').first.evaluate('(e)=>getComputedStyle(e).objectFit')=='contain'
-        page.keyboard.press('Escape')
+        no_overflow(page)
+        expect(page.locator('#pmSpecs')).to_contain_text('Dimensões')
+        page.locator('#pmBack').click()
+        expect(page.locator('#produtos')).to_be_visible()
         page.locator('#navBurger').click()
         expect(page.locator('#mmenu')).to_be_visible()
         page.keyboard.press('Escape')
@@ -161,6 +168,37 @@ with sync_playwright() as p:
         assert not errors, errors
         ctx.close()
     check('Mobile catalog: line URL, sorting, price range, empty state, clear, pagination, product URL, menu',catalog)
+
+    def product_media():
+        ctx = context(browser,390)
+        # This model exists only in the live feed. No network player or checkout is invoked.
+        machine = {'codigo':'QA-VIDEO','nome':'Modelo de teste','serie':'HM Series','preco':4000,
+                   'imagem':'assets/products/12968db3a9d1.webp','imagens':['assets/products/c3b43f5c5fdd.webp'],
+                   'video':'https://youtu.be/abcdefghijk'}
+        ctx.route('**/produtos/catalog.json*',lambda route:route.fulfill(json={'products':[machine]}))
+        page = ctx.new_page()
+        page.goto(BASE+'/?p=QA-VIDEO',wait_until='networkidle')
+        expect(page.locator('#pmNome')).to_have_text('Modelo de teste')
+        expect(page.locator('#pmMedia .tpg__thumb')).to_have_count(2)
+        page.locator('.tpg__thumb').last.click()
+        expect(page.locator('.tpg__count')).to_have_text('2 / 2')
+        page.locator('.tpg-bubble').click()
+        expect(page.get_by_role('dialog')).to_be_visible()
+        expect(page.locator('dialog iframe')).to_have_attribute('src',re.compile('youtube-nocookie.com/embed/abcdefghijk'))
+        page.keyboard.press('Escape')
+        expect(page.locator('.tpg-bubble')).to_be_focused()
+        page.locator('#pmCart [data-act=add]').click()
+        page.locator('#pmRelGrid [data-act=add]').first.click()
+        expect(page.locator('#cartCount')).to_have_text('2')
+        page.locator('#pmRelGrid a').first.click()
+        expect(page.locator('.tpg-bubble')).to_have_count(0)
+        page.go_back()
+        expect(page.locator('.tpg-bubble')).to_be_visible()
+        page.goto(BASE+'/?p=QA-INDISPONIVEL',wait_until='networkidle')
+        expect(page.locator('#pmStatus')).to_contain_text('Equipamento indisponível')
+        expect(page.locator('#pmCart')).to_be_hidden()
+        ctx.close()
+    check('Live-only product URL, gallery, video, related products, budget and unavailable models',product_media)
 
     def motion():
         ctx=context(browser,1440,'no-preference');page=ctx.new_page()
@@ -184,7 +222,7 @@ with sync_playwright() as p:
         # Real 3D transforms are restricted to mouse users; reduced-motion immediately overrides them.
         page.emulate_media(reduced_motion='reduce')
         expect(page.locator('#carPause')).to_be_disabled()
-        assert page.locator('.tf-showcase').evaluate('(e)=>getComputedStyle(e).transform')=='none'
+        assert page.locator('.pcard').first.evaluate('(e)=>getComputedStyle(e).transform')=='none'
         ctx.close()
     check('Motion preference, persistence, manual carousel, inert inactive slides and pause',motion)
 
@@ -202,6 +240,7 @@ with sync_playwright() as p:
         assert page.locator('.tf-nav-menu').get_attribute('open') is None
         ctx.close()
     check('Keyboard line selection and secondary mobile navigation',keyboard_series)
+    check('Published admin reviews stay with their equipment model', lambda: check_product_feedback(BASE,browser))
     browser.close()
 
 server.shutdown()

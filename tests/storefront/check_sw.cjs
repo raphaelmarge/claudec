@@ -12,7 +12,7 @@ vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8'),context);
  assert(installed.includes('./index.html'));assert(installed.includes('./assets/hero-torque-fitness.jpg'));
  const indexHtml=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const versions=[...indexHtml.matchAll(/(?:src|href)="([^"]+)"/g)].map(match=>match[1]);
- for(const asset of ['css/premium.css','js/premium.js','js/site.js']){
+ for(const asset of ['css/premium.css','js/premium.js','js/site.js','css/product-page.css','css/product-gallery.css','js/product-gallery.js','js/product-feedback.js']){
    const versioned=versions.find(reference=>reference.startsWith(asset+'?v='));
    assert(versioned && installed.includes('./'+versioned), 'Shell must match the page version for '+asset);
  }

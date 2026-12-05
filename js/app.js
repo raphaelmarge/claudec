@@ -147,7 +147,22 @@
       whatsapp: c.whatsapp || '', email: c.email || '', horario: c.horario || '',
       gaId: c.gaId || '', metaPixel: c.metaPixel || '',
       faq: (Array.isArray(P().faq) ? P().faq : []).filter(x => x && (x.q || '').trim()).map(x => ({ q: x.q || '', a: x.a || '' })),
-      depoimentos: (Array.isArray(P().depoimentos) ? P().depoimentos : []).filter(x => x && (x.texto || '').trim()).map(x => ({ nome: x.nome || '', local: x.local || '', texto: x.texto || '' })),
+      depoimentos: depoArr().filter(d => d && (d.texto || '').trim()).map(d => {
+        const publicado = { nome: d.nome || '', local: d.local || '', texto: d.texto };
+        const codigo = String(d.codigoProduto || '').trim();
+        if (codigo) {
+          publicado.codigoProduto = codigo;
+          const nota = Number(d.nota);
+          if (Number.isInteger(nota) && nota >= 1 && nota <= 5) publicado.nota = nota;
+          if (d.midia) {
+            try {
+              const url = new URL(d.midia);
+              if (url.protocol === 'https:' && !url.username && !url.password) publicado.midia = url.href;
+            } catch { /* Uma URL incompleta pode estar sendo digitada. */ }
+          }
+        }
+        return publicado;
+      }),
       // fotos de instalações entregues (só URLs hospedadas; data: local não vai pro site)
       obras: (Array.isArray(P().obras) ? P().obras : []).filter(x => x && (x.img || '').trim() && !String(x.img).startsWith('data:')).map(x => ({ img: x.img || '', titulo: x.titulo || '', local: x.local || '' })),
       // fotos do Centro de Treinamento (página ct.html)
@@ -867,33 +882,40 @@
 
   // ---- editor de DEPOIMENTOS ----
   const depoArr = () => Array.isArray(P().depoimentos) ? P().depoimentos : (P().depoimentos = []);
-  function renderDepoEditor() {
+  function renderDepoEditor(force) {
     const box = $('#depoEditor'); if (!box) return;
-    if (box.contains(document.activeElement)) return;
+    if (!force && box.contains(document.activeElement)) return;
     const arr = depoArr();
-    box.innerHTML = arr.length ? arr.map((d, i) => `
+    if (!arr.length) { box.innerHTML = '<p class="atv__empty">Nenhum depoimento ainda.</p>'; return; }
+    const modelos = state.products.filter(p => p.codigo && !p.oculto)
+      .map(p => `<option value="${esc(p.codigo)}">${esc(p.nome || p.codigo)}</option>`).join('');
+    box.innerHTML = `<datalist id="depoProdutos">${modelos}</datalist>` + arr.map((d, i) => `
       <div class="qarow" data-i="${i}">
-        <textarea class="qarow__a" data-depo-texto="${i}" rows="2" placeholder="Depoimento do cliente">${esc(d.texto || '')}</textarea>
-        <input class="qarow__q" data-depo-nome="${i}" type="text" value="${esc(d.nome || '')}" placeholder="Nome" />
-        <input class="qarow__q" data-depo-local="${i}" type="text" value="${esc(d.local || '')}" placeholder="Academia / cidade" />
+        <textarea class="qarow__a" data-depo-campo="texto" rows="2" aria-label="Depoimento do cliente" placeholder="Depoimento do cliente">${esc(d.texto || '')}</textarea>
+        <input class="qarow__q" data-depo-campo="nome" type="text" value="${esc(d.nome || '')}" aria-label="Nome público do cliente" placeholder="Nome público (opcional)" />
+        <input class="qarow__q" data-depo-campo="local" type="text" value="${esc(d.local || '')}" aria-label="Academia ou cidade" placeholder="Academia / cidade (opcional)" />
+        <input class="qarow__q" data-depo-campo="codigoProduto" type="text" list="depoProdutos" value="${esc(d.codigoProduto || '')}" aria-label="Código do produto. Deixe em branco para exibir na página inicial." placeholder="Código do produto (em branco: página inicial)" />
+        <select class="qarow__q" data-depo-campo="nota" aria-label="Nota do produto informada pelo cliente">
+          <option value="">Sem nota</option>
+          ${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${Number(d.nota) === n ? 'selected' : ''}>${n} de 5</option>`).join('')}
+        </select>
+        <input class="qarow__q" data-depo-campo="midia" type="url" value="${esc(d.midia || '')}" aria-label="Link público da foto ou vídeo autorizado pelo cliente" placeholder="Foto ou vídeo autorizado (URL HTTPS, opcional)" />
         <button class="qarow__x" type="button" data-depo-rm="${i}" title="Remover">✕</button>
-      </div>`).join('') : '<p class="atv__empty">Nenhum depoimento ainda.</p>';
+      </div>`).join('');
   }
   (function wireDepoEditor() {
     const box = $('#depoEditor'); if (!box) return;
     box.addEventListener('input', e => {
-      const t = e.target.closest('[data-depo-texto]'), n = e.target.closest('[data-depo-nome]'), l = e.target.closest('[data-depo-local]');
-      const el = t || n || l; if (!el) return;
-      const i = parseInt(el.dataset.depoTexto || el.dataset.depoNome || el.dataset.depoLocal, 10);
-      if (!depoArr()[i]) depoArr()[i] = { nome: '', local: '', texto: '' };
-      if (t) depoArr()[i].texto = t.value;
-      if (n) depoArr()[i].nome = n.value;
-      if (l) depoArr()[i].local = l.value;
+      const el = e.target.closest('[data-depo-campo]');
+      if (!el) return;
+      const depo = depoArr()[Number(el.closest('[data-i]').dataset.i)];
+      if (!depo) return;
+      depo[el.dataset.depoCampo] = el.value;
       save(); schedulePushSettings();
     });
     box.addEventListener('click', e => {
       const rm = e.target.closest('[data-depo-rm]'); if (!rm) return;
-      depoArr().splice(parseInt(rm.dataset.depoRm, 10), 1); save(); schedulePushSettings(); renderDepoEditor();
+      depoArr().splice(parseInt(rm.dataset.depoRm, 10), 1); save(); schedulePushSettings(); renderDepoEditor(true);
     });
     const add = $('#btnAddDepo');
     if (add) add.addEventListener('click', () => { depoArr().push({ nome: '', local: '', texto: '' }); save(); renderDepoEditor(); });

@@ -1,0 +1,433 @@
+/* Product detail view shares the storefront's colors and typography. */
+.product-view :is(#wppFloat, #cmpBar) {
+  display: none;
+}
+
+.pcard-photo-link {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  place-items: center;
+}
+
+.pcard-photo-link > img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+.pcard__name:hover,
+.rcard:hover .rcard__name {
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+.product-page {
+  width: min(100%, var(--tf-width, 1320px));
+  margin-inline: auto;
+  padding: 0 clamp(16px, 4vw, 52px) clamp(52px, 8vw, 100px);
+  color: var(--txt);
+  overflow-wrap: anywhere;
+}
+
+.product-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  min-height: 60px;
+  margin-block: 6px;
+  color: var(--txt-dim);
+  font-size: .87rem;
+}
+
+.product-breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--txt);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .24em;
+}
+
+.product-breadcrumb #pmCrumb:not(:empty)::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 13px 2px 0;
+  border-top: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.product-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, .85fr);
+  align-items: start;
+  gap: clamp(32px, 5vw, 80px);
+}
+
+.product-hero > *,
+.product-details > * {
+  min-width: 0;
+}
+
+.product-summary {
+  align-self: center;
+}
+
+.product-page #pmSerie {
+  margin: 0 0 10px;
+  color: var(--violet);
+  font: 700 .78rem var(--font-mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.product-page #pmNome {
+  margin: 0;
+  font-size: clamp(2.2rem, 4.6vw, 4.35rem);
+  line-height: 1.04;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+
+/* Navigation focuses the title for screen readers; the title itself has no action. */
+.product-page #pmNome[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.product-page #pmCode {
+  margin: 12px 0 0;
+  color: var(--txt-dim);
+  font: 500 .8rem/1.5 var(--font-mono);
+}
+
+.product-price-label {
+  display: block;
+  margin-top: clamp(22px, 3.5vw, 44px);
+  padding-top: clamp(18px, 2.2vw, 30px);
+  border-top: 1px solid var(--line);
+  color: var(--txt-dim);
+  font-size: .84rem;
+}
+
+.product-page #pmPrice {
+  margin-top: 4px;
+  color: var(--txt);
+  font: 800 clamp(1.8rem, 2.8vw, 2.6rem)/1.1 var(--font-title);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+}
+
+.product-page #pmPay {
+  margin-top: 6px;
+  color: var(--txt-dim);
+  font-size: .95rem;
+  line-height: 1.6;
+}
+
+.product-page #pmCart {
+  margin-top: 24px;
+}
+
+.product-page .pmodal__add,
+.product-page #pmWhats {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font: 700 .98rem/1.4 var(--font-body);
+  text-align: center;
+}
+
+.product-page .pmodal__add {
+  border: 1px solid transparent;
+  background: var(--violet-700);
+  color: white;
+}
+
+.product-page .pmodal__add:hover {
+  background: #7641d9;
+}
+
+.product-page #pmWhats {
+  margin-top: 10px;
+  border: 1px solid var(--line-2);
+  color: var(--txt);
+}
+
+.product-page #pmWhats:hover {
+  border-color: var(--violet);
+}
+
+.product-page #pmShare {
+  min-height: 44px;
+  margin: 6px 0 0;
+  padding: 8px 2px;
+  border-color: transparent;
+  color: var(--txt-dim);
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+
+.product-page :is(#pmSerie, #pmCode, #pmPay, #pmCart, #pmSpecs, #pmWhats):empty {
+  display: none;
+}
+
+.product-page :is(.product-details, .product-related, .product-reviews, .product-questions) {
+  margin-top: clamp(36px, 6vw, 76px);
+  padding-top: clamp(24px, 3.5vw, 44px);
+  border-top: 1px solid var(--line);
+}
+
+.product-page h2 {
+  margin: 0 0 20px;
+  color: var(--txt);
+  font-size: clamp(1.45rem, 3vw, 2.3rem);
+  line-height: 1.12;
+  letter-spacing: -.035em;
+}
+
+.product-details h3 {
+  margin: 28px 0 12px;
+  font-size: 1.15rem;
+  letter-spacing: -.02em;
+}
+
+.product-page #pmStatus {
+  margin: 24px 0;
+  color: var(--txt-dim);
+}
+
+.product-page #pmDesc,
+.product-questions p,
+.product-page .depocard blockquote {
+  max-width: 69ch;
+  color: var(--txt-dim);
+  line-height: 1.75;
+}
+
+.product-page #pmDesc strong,
+.product-page #pmDesc b {
+  color: var(--txt);
+}
+
+.product-page #pmSpecs {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  align-content: start;
+  max-width: 45rem;
+  margin: 18px 0 0;
+}
+
+.product-page #pmSpecs > div {
+  display: contents;
+}
+
+.product-page #pmSpecs :is(dt, dd) {
+  margin: 0;
+  padding-block: 11px;
+  border-bottom: 1px solid var(--line);
+  font-size: .93rem;
+}
+
+.product-page #pmSpecs dt {
+  padding-right: 16px;
+  color: var(--txt-dim);
+}
+
+.product-page #pmSpecs dd {
+  font-weight: 600;
+}
+
+.product-page .depocard {
+  max-width: 69ch;
+  margin-top: 12px;
+}
+
+.product-reviews :is(img, video).review-media {
+  display: block;
+  max-width: 100%;
+  max-height: 26rem;
+  height: auto;
+  margin-top: 14px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.product-reviews a.review-media {
+  color: var(--violet);
+  text-decoration: underline;
+}
+
+.product-page .review-score,
+.product-page .depocard figcaption {
+  color: var(--violet);
+  font-weight: 600;
+}
+
+.product-questions details {
+  max-width: 52rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.product-questions summary {
+  padding-block: 15px;
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.product-questions summary::marker,
+.product-questions details[open] summary {
+  color: var(--violet);
+}
+
+.product-questions details p {
+  margin: 0 0 16px;
+}
+
+.product-question-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 10px;
+  color: var(--violet);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .24em;
+}
+
+.product-related .pmrel-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 2vw, 24px);
+}
+
+.product-related .pmrel-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(10px, 1.2vw, 15px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.product-related .pmrel {
+  flex: 1;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.product-related .pmrel:hover {
+  transform: none;
+}
+
+.product-related .pmrel:hover .pmrel__name {
+  text-decoration: underline;
+}
+
+.product-related .pmrel-controls {
+  margin-top: 14px;
+}
+
+.product-related .pmodal__add {
+  padding: 9px 6px;
+  border: 1px solid var(--line-2);
+  background: var(--panel-2);
+  color: var(--txt);
+  font-size: .85rem;
+}
+
+.product-related .pmodal__add:hover {
+  border-color: var(--violet);
+}
+
+.product-related .pmodal__stepper {
+  width: 100%;
+  max-width: none;
+}
+
+.product-related .pmodal__stepper button {
+  width: 40px;
+  flex-shrink: 0;
+}
+
+.product-related .pmrel__img {
+  background: #f4f2f6;
+}
+
+.product-related .pmrel__img img {
+  object-fit: contain;
+}
+
+.product-related .pmrel__name {
+  color: var(--txt);
+  font: 700 clamp(.94rem, 1.3vw, 1.12rem)/1.35 var(--font-title);
+}
+
+.product-related .pmrel__price {
+  font-size: .91rem;
+}
+
+@media (min-width: 800px) {
+  .product-details {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, .85fr);
+    gap: 0 clamp(32px, 5vw, 80px);
+    align-items: start;
+  }
+
+  .product-details h2,
+  .product-page #pmDesc {
+    grid-column: 1;
+  }
+
+  .product-details h3,
+  .product-page #pmSpecs {
+    grid-column: 2;
+  }
+
+  .product-details :is(h2, h3) {
+    grid-row: 1;
+    margin: 0 0 20px;
+    align-self: end;
+  }
+
+  .product-page #pmSpecs {
+    margin-top: 0;
+  }
+
+  .product-page :is(#pmDesc, #pmSpecs) {
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 799px) {
+  .product-breadcrumb {
+    min-height: 48px;
+    margin-block: 4px;
+  }
+
+  .product-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .product-related .pmrel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
