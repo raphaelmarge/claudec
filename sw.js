@@ -10,7 +10,8 @@ const CACHE = 'torque-app-v9-series-training';
 const SHELL = [
   './index.html',
   './css/site.css?v=20260718d',
-  './css/premium.css?v=20261122b',
+  './css/premium.css?v=20261226a',
+  './assets/series/a7-series.webp?v=20261122d',
   './js/premium.js?v=20260905',
   './js/site.js?v=20261122e',
   './js/config.js?v=20260718d',
