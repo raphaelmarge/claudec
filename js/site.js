@@ -13,7 +13,7 @@
 
   const DATA = window.TORQUE_PUBLIC || { products: [], params: {} };
   const PARAMS = DATA.params || {};
-  let PRODUCTS = (DATA.products || []).filter(p => p.preco > 0);   // catálogo embutido (substituído pelo ao vivo, se houver)
+  let PRODUCTS = (DATA.products || []).filter(p => p.preco > 0).map(p => ({ ...p }));   // cópia para apresentação, substituída pelo catálogo ao vivo
   const SITE = window.TORQUE_SITE || {};
   const DESC = window.TORQUE_DESCRICOES || {};
   const normName = s => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -27,20 +27,60 @@
     // A foto original da T13 foi corrigida no mesmo endereço usado pelo catálogo publicado.
     return foto === 'assets/products/d501fd345b7e.webp' ? foto + '?v=20261122d' : foto;
   }
+  const photoKey = src => String(src || '').split(/[?#]/, 1)[0].replace(/^\.\//, '');
+  // Só corrigir a foto identificada na auditoria. Produtos diferentes podem
+  // compartilhar o mesmo arquivo, e uma troca da foto no admin tem prioridade.
+  function studioSource(code, src) {
+    const sources = window.TORQUE_SOURCE;
+    const entry = code && sources && Object.prototype.hasOwnProperty.call(sources, code) && sources[code];
+    return src && entry && entry.file && entry.url && photoKey(entry.url) === photoKey(src) ? entry.file : src;
+  }
+  function studioPrefix(src) {
+    const map = window.TORQUE_STUDIO;
+    const key = photoKey(src);
+    return map && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : '';
+  }
+  function studioImage(src, alt = '', view = 'thumb') {
+    const base = studioPrefix(src);
+    const detail = view === 'detail';
+    const card = view === 'card';
+    const size = detail ? '(max-width: 680px) 100vw, 420px'
+      : '(max-width: 720px) 46vw, (max-width: 1180px) 31vw, 300px';
+    const responsive = base && (detail || card)
+      ? ' sizes="' + size + '" srcset="' + esc(base) + '-360.webp 360w, ' + esc(base) + '-720.webp 720w"' : '';
+    const fallback = base ? ' data-original="' + esc(src) + '"' : '';
+    const url = base ? base + (detail ? '-720.webp' : '-360.webp') : src;
+    const priority = detail ? 'fetchpriority="high"' : 'loading="lazy"';
+    return '<img class="tf-equipment" width="360" height="360" alt="' + esc(alt)
+      + '" ' + priority + ' decoding="async"' + fallback + responsive + ' src="' + esc(url) + '">';
+  }
   document.addEventListener('error', e => {
     const img = e.target;
-    if (img && img.tagName === 'IMG' && !img.dataset.pngFb && /assets\/products\/.+\.webp/i.test(img.src)) {
+    if (!img || img.tagName !== 'IMG') return;
+    if (img.dataset.original) {
+      const original = img.dataset.original;
+      delete img.dataset.original;
+      img.removeAttribute('srcset');
+      img.removeAttribute('sizes');
+      img.src = original;
+      return;
+    }
+    if (!img.dataset.pngFb && /assets\/products\/.+\.webp/i.test(img.src)) {
       img.dataset.pngFb = '1';
       e.stopPropagation();                                   // segura o onerror inline: ainda temos o PNG
       img.src = img.src.replace(/\.webp(\?.*)?$/i, '.png$1');
+      return;
+    }
+    if (img.classList.contains('tf-equipment')) {
+      img.replaceWith(document.createRange().createContextualFragment(plate));
     }
   }, true);
   function aplicaNomesPt(list) {
     list.forEach(p => {
       const t = NOMES_PT[normName(p.nome)];
       if (t && t !== p.nome) { p.nomeEn = p.nome; p.nome = t; }
-      p.imagem = fotoWebp(p.imagem);
-      if (Array.isArray(p.imagens)) p.imagens = p.imagens.map(fotoWebp);
+      p.imagem = fotoWebp(studioSource(p.codigo, p.imagem));
+      if (Array.isArray(p.imagens)) p.imagens = p.imagens.map(src => fotoWebp(studioSource(p.codigo, src)));
     });
     return list;
   }
@@ -202,7 +242,7 @@
     const items = loadRecent().map(byCode).filter(Boolean);
     if (items.length < 2) { sec.hidden = true; row.innerHTML = ''; return; }   // só aparece com 2+ vistos
     row.innerHTML = items.map(p => `<button class="rcard" data-rec="${esc(p.codigo)}" type="button">
-      <span class="rcard__img">${p.imagem ? `<img src="${esc(p.imagem)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"/>` : ''}</span>
+      <span class="rcard__img">${p.imagem ? studioImage(p.imagem) : ''}</span>
       <span class="rcard__name">${esc(p.nome)}</span>
       <span class="rcard__price">${money(p.preco)}</span>
     </button>`).join('');
@@ -318,16 +358,23 @@
 
   function pcardHTML(p) {
     const q = qtyOf(p.codigo);
-    const media = p.imagem
-      ? `<img src="${esc(p.imagem)}" alt="${esc(p.nome)}" loading="lazy" decoding="async" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__plate))"/>`
-      : plate;
+    const media = p.imagem ? studioImage(p.imagem, p.nome, 'card') : plate;
     const ctrl = q > 0
       ? `<div class="pcard__stepper" data-code="${esc(p.codigo)}"><button type="button" data-act="dec" aria-label="Diminuir quantidade de ${esc(p.nome)}">−</button><input data-act="qty" inputmode="numeric" aria-label="Quantidade de ${esc(p.nome)}" value="${q}"/><button type="button" data-act="inc" aria-label="Aumentar quantidade de ${esc(p.nome)}">+</button></div>`
       : `<button class="pcard__add" type="button" data-act="add" data-code="${esc(p.codigo)}">+ Adicionar</button>`;
     return `<article class="pcard ${q > 0 ? 'in' : ''}" data-code="${esc(p.codigo)}">
-      <div class="pcard__media">${p.selo ? `<span class="pcard__selo">${esc(p.selo)}</span>` : ''}<button class="pcard__fav ${favs.has(p.codigo) ? 'on' : ''}" data-act="fav" data-code="${esc(p.codigo)}" type="button" title="Favoritar" aria-label="Favoritar ${esc(p.nome)}" aria-pressed="${favs.has(p.codigo)}">♥</button><button class="pcard__cmp ${compare.has(p.codigo) ? 'on' : ''}" data-act="cmp" data-code="${esc(p.codigo)}" type="button" title="Comparar" aria-label="Comparar ${esc(p.nome)}" aria-pressed="${compare.has(p.codigo)}">⇄</button>${media}</div>
+      <div class="pcard__media">${media}</div>
       <div class="pcard__b">
-        <span class="pcard__serie">${esc(p.serie || '')}</span>
+        <div class="pcard__tools">
+          <span class="pcard__serie">${esc(p.serie || '')}</span>
+          <button class="pcard__fav ${favs.has(p.codigo) ? 'on' : ''}" data-act="fav" data-code="${esc(p.codigo)}" type="button" title="Favoritar" aria-label="Favoritar ${esc(p.nome)}" aria-pressed="${favs.has(p.codigo)}">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 5.8a5.5 5.5 0 0 0-7.8 0l-.7.7-.7-.7a5.5 5.5 0 0 0-7.8 7.8l8.5 8 8.5-8a5.5 5.5 0 0 0 0-7.8Z"/></svg>
+          </button>
+          <button class="pcard__cmp ${compare.has(p.codigo) ? 'on' : ''}" data-act="cmp" data-code="${esc(p.codigo)}" type="button" title="Comparar" aria-label="Comparar ${esc(p.nome)}" aria-pressed="${compare.has(p.codigo)}">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18"/><rect x="2" y="6" width="6" height="12" rx="1.5"/><rect x="16" y="6" width="6" height="12" rx="1.5"/></svg>
+          </button>
+        </div>
+        ${p.selo ? `<span class="pcard__selo">${esc(p.selo)}</span>` : ''}
         <button class="pcard__name" type="button" data-act="detail" data-code="${esc(p.codigo)}">${esc(p.nome)}</button>
         ${p.disp ? `<span class="pcard__disp">📦 ${esc(p.disp)}</span>` : ''}
         <div class="pcard__sp"></div>
@@ -359,7 +406,7 @@
   function renderDrawer() {
     const lines = cartLines();
     $('#drawerItems').innerHTML = lines.length ? lines.map(l => {
-      const media = l.p.imagem ? `<img src="${esc(l.p.imagem)}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'"/>` : `<span></span>`;
+      const media = l.p.imagem ? studioImage(l.p.imagem) : `<span></span>`;
       return `<div class="ditem" data-code="${esc(l.p.codigo)}">
         ${media}
         <div><div class="ditem__nm">${esc(l.p.nome)}</div><div class="ditem__pr">${money(l.p.preco)} un</div></div>
@@ -400,7 +447,7 @@
     if (e.target.dataset.act === 'qty' && code) { setQty(code, parseInt(e.target.value, 10) || 0); refreshCounts(); renderDrawer(); if (e.target.closest('.pcard')) renderGrid(); }
   });
   document.addEventListener('click', e => {
-    const act = e.target.dataset.act;
+    const act = e.target.closest('[data-act]')?.dataset.act;
     const codeEl = e.target.closest('[data-code]');
     const code = codeEl && codeEl.dataset.code;
     const catLink = e.target.closest('[data-catalog]');
@@ -833,7 +880,11 @@
     filterSerie = 'all'; resetFiltros();
     afterNav(push, filterTipo !== 'all' ? '?tipo=' + filterTipo : '', scroll);
   }
-  function prodImageAbs(p) { try { return p.imagem ? new URL(p.imagem, BASE_URL).href : DEFAULT_META.ogImage; } catch (e) { return DEFAULT_META.ogImage; } }
+  function prodImageAbs(p) {
+    const base = studioPrefix(p.imagem);
+    try { return p.imagem ? new URL(base ? base + '-720.webp' : p.imagem, BASE_URL).href : DEFAULT_META.ogImage; }
+    catch (e) { return DEFAULT_META.ogImage; }
+  }
   // meta description do produto: usa a descrição rica (função + músculos) quando existe
   function prodDesc(p) {
     const d = DESC[normName(p.nomeEn || p.nome)];
@@ -914,24 +965,75 @@
     const m = s.match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/)([\w-]{11})/);
     return m ? m[1] : (/^[\w-]{11}$/.test(s) ? s : '');
   }
+  function galleryPhoto(src, name) {
+    return `<button type="button" class="tf-photo-open" data-photo="${esc(src)}" aria-label="Ampliar foto de ${esc(name)}" aria-haspopup="dialog">
+      ${studioImage(src, name, 'detail')}
+      <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>Ampliar foto</span>
+    </button>`;
+  }
+  // A foto em tamanho máximo só é solicitada ao abrir a ampliação.
+  const viewer = $('#photoViewer');
+  const frame = $('#photoFrame');
+  const zoom = $('#photoZoom');
+  const sourceToggle = $('#photoSource');
+  function zoomPhoto(large) {
+    frame.classList.toggle('is-large', large);
+    zoom.setAttribute('aria-pressed', String(large));
+    zoom.textContent = large ? 'Reduzir' : 'Ampliar';
+    frame.scrollLeft = (frame.scrollWidth - frame.clientWidth) / 2;
+    frame.scrollTop = (frame.scrollHeight - frame.clientHeight) / 2;
+  }
+  function showPhoto(source, name) {
+    const base = studioPrefix(source);
+    const original = source.replace(/^(assets\/products\/[^?]+)\.webp(\?.*)?$/i, '$1.png$2');
+    const studio = base ? base + '-hd.webp' : '';
+    const image = new Image();
+    image.alt = name;
+    image.className = 'tf-equipment';
+    image.decoding = 'async';
+    function display(isOriginal) {
+      sourceToggle.hidden = !studio;
+      sourceToggle.textContent = isOriginal ? 'Ver estúdio' : 'Ver original';
+      sourceToggle.onclick = () => display(!isOriginal);
+      zoomPhoto(false);
+      if (!isOriginal || original !== source) image.dataset.original = isOriginal ? source : original;
+      else delete image.dataset.original;
+      image.src = isOriginal ? original : studio;
+    }
+    $('#photoTitle').textContent = name;
+    frame.replaceChildren(image);
+    viewer.showModal();
+    display(!studio);
+  }
+  $('#photoClose').addEventListener('click', () => viewer.close());
+  viewer.addEventListener('keydown', e => {
+    // O diálogo nativo gerencia Tab e Escape sem fechar a ficha por baixo.
+    if (e.key === 'Escape' || e.key === 'Tab') e.stopPropagation();
+  });
+  viewer.addEventListener('close', () => {
+    sourceToggle.onclick = null;
+    frame.replaceChildren();
+  });
+  zoom.addEventListener('click', () => zoomPhoto(!frame.classList.contains('is-large')));
+  frame.addEventListener('click', () => zoom.click());
   function galleryHTML(p) {
     const imgs = [p.imagem, ...(Array.isArray(p.imagens) ? p.imagens : [])].filter(Boolean);
     const vid = ytId(p.video);
     const cover = imgs[0] || '';
-    const mainHTML = cover
-      ? `<img src="${esc(cover)}" alt="${esc(p.nome)}" decoding="async" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__plate))"/>`
-      : plate;
+    const mainHTML = cover ? galleryPhoto(cover, p.nome) : plate;
     if (imgs.length <= 1 && !vid) return mainHTML;   // só uma imagem → sem miniaturas
-    const thumbs = imgs.map((u, i) => `<button class="pmthumb ${i === 0 ? 'on' : ''}" type="button" aria-label="Ver imagem ${i + 1} de ${esc(p.nome)}" data-img="${esc(u)}"><img src="${esc(u)}" alt="" loading="lazy" /></button>`).join('')
+    const thumbs = imgs.map((u, i) => `<button class="pmthumb ${i === 0 ? 'on' : ''}" type="button" aria-label="Ver imagem ${i + 1} de ${esc(p.nome)}" data-img="${esc(u)}">${studioImage(u)}</button>`).join('')
       + (vid ? `<button class="pmthumb pmthumb--vid" type="button" aria-label="Assistir vídeo do equipamento" data-vid="${esc(vid)}"><img src="https://img.youtube.com/vi/${vid}/mqdefault.jpg" alt="vídeo" loading="lazy" /><span class="pmthumb__play">▶</span></button>` : '');
     return `<div class="pmgal"><div class="pmgal__main" id="pmgalMain">${mainHTML}</div><div class="pmgal__thumbs">${thumbs}</div></div>`;
   }
   (function wireGallery() {
     const media = $('#pmMedia'); if (!media) return;
     media.addEventListener('click', e => {
+      const photo = e.target.closest('[data-photo]');
+      if (photo) { showPhoto(photo.dataset.photo, $('#pmNome').textContent); return; }
       const main = $('#pmgalMain'); if (!main) return;
       const it = e.target.closest('[data-img]'), vt = e.target.closest('[data-vid]');
-      if (it) { main.innerHTML = `<img src="${esc(it.dataset.img)}" alt="" decoding="async" />`; }
+      if (it) { main.innerHTML = galleryPhoto(it.dataset.img, $('#pmNome').textContent); }
       else if (vt) { main.innerHTML = `<div class="pmgal__video"><iframe src="https://www.youtube.com/embed/${esc(vt.dataset.vid)}?autoplay=1&rel=0" title="Vídeo do produto" frameborder="0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>`; }
       else return;
       $$('.pmthumb', media).forEach(t => t.classList.toggle('on', t === (it || vt)));
@@ -950,7 +1052,7 @@
     const rel = relatedTo(p);
     if (!rel.length) { box.hidden = true; grid.innerHTML = ''; return; }
     grid.innerHTML = rel.map(x => `<button class="pmrel" data-rel="${esc(x.codigo)}" type="button">
-      <span class="pmrel__img">${x.imagem ? `<img src="${esc(x.imagem)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"/>` : ''}</span>
+      <span class="pmrel__img">${x.imagem ? studioImage(x.imagem) : ''}</span>
       <span class="pmrel__name">${esc(x.nome)}</span>
       <span class="pmrel__price">${money(x.preco)}</span>
     </button>`).join('');
@@ -979,6 +1081,7 @@
     if (push !== false && currentCode() !== code) history.pushState({ prod: code }, '', prodURL(p));
   }
   function closeProdDOM() {
+    if (viewer.open) viewer.close();
     $('#prodModal').hidden = true; prodCode = null;
     restoreMeta();
     if (!$('#drawer').hidden || !$('#leadModal').hidden) return;
@@ -1338,8 +1441,10 @@
     const btn = $('#btnCatalogoPdf');
     const list = filtered();
     if (!list.length) { toast('Nenhum produto para exportar.'); return; }
+    const viewName = currentViewName();
+    const catalogKey = 'cat-' + JSON.stringify([viewName, list.map(p => [p.codigo, p.nome, p.serie, p.preco, p.imagem])]);
     // 2º toque no iPhone: o PDF já gerado sai na hora, dentro do gesto
-    if (ehMovel && pdfShareCache && String(pdfShareCache.key).startsWith('cat-') && navigator.canShare && navigator.canShare({ files: [pdfShareCache.file] })) {
+    if (ehMovel && pdfShareCache && pdfShareCache.key === catalogKey && navigator.canShare && navigator.canShare({ files: [pdfShareCache.file] })) {
       try { await navigator.share({ files: [pdfShareCache.file], title: pdfShareCache.file.name }); return; }
       catch (e) { if (e && e.name === 'AbortError') return; }
     }
@@ -1351,9 +1456,8 @@
       if (!Ctor) throw new Error('jsPDF indisponível');
       const doc = new Ctor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
-      const M = 14, violet = [139, 92, 246], gray = [110, 110, 128];
+      const M = 14, violet = [97, 53, 178], gray = [88, 88, 108];
       const hoje = new Date().toLocaleDateString('pt-BR');
-      const viewName = currentViewName();
       let y = 0, page = 1;
       const header = () => {
         doc.setFillColor(11, 11, 15); doc.rect(0, 0, W, 26, 'F');
@@ -1361,7 +1465,7 @@
         doc.text('TORQUE FITNESS', M, 12);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(180, 180, 200);
         doc.text('Catálogo de equipamentos' + (viewName ? (' · ' + viewName) : ''), M, 18.5);
-        doc.setTextColor(violet[0], violet[1], violet[2]); doc.text(hoje, W - M, 12, { align: 'right' });
+        doc.setTextColor(203, 180, 255); doc.text(hoje, W - M, 12, { align: 'right' });
         y = 34;
       };
       const footer = (n) => {
@@ -1371,30 +1475,59 @@
       };
       const ensure = (h) => { if (y + h > H - 14) { footer(page); doc.addPage(); page++; header(); } };
       header();
-      const groups = {};
+      const groups = Object.create(null);
       list.forEach(p => { const s = p.serie || 'Geral'; (groups[s] = groups[s] || []).push(p); });
-      Object.keys(groups).sort((a, b) => a.localeCompare(b, 'pt-BR')).forEach(ln => {
-        ensure(14);
-        doc.setFillColor(244, 242, 250); doc.rect(M, y - 5, W - 2 * M, 9, 'F');
+      const gutter = 5, col = (W - 2 * M - gutter) / 2;
+      let processed = 0, missing = 0;
+      const groupTitle = ln => {
+        doc.setFillColor(244, 242, 250); doc.rect(M, y, W - 2 * M, 9, 'F');
         doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(violet[0], violet[1], violet[2]);
-        doc.text(`${ln} (${groups[ln].length})`, M + 2, y + 1); y += 11;
-        groups[ln].forEach(p => {
-          ensure(8);
-          doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(40, 40, 50);
-          const nome = p.nome.length > 56 ? p.nome.slice(0, 55) + '…' : p.nome;
-          doc.text(nome, M + 2, y);
-          doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(gray[0], gray[1], gray[2]);
-          doc.text(String(p.codigo || ''), M + 2, y + 3.6);
-          doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(violet[0], violet[1], violet[2]);
-          doc.text(money(p.preco), W - M - 2, y, { align: 'right' });
-          y += 8; doc.setDrawColor(232, 232, 238); doc.line(M + 2, y - 2.5, W - M - 2, y - 2.5);
-        });
+        doc.text(`${ln} (${groups[ln].length})`, M + 2, y + 6); y += 11;
+      };
+      for (const ln of Object.keys(groups).sort((a, b) => a.localeCompare(b, 'pt-BR'))) {
+        const products = groups[ln];
+        // Duas colunas, uma linha por vez. Nunca decodifica o catálogo inteiro na memória.
+        for (let start = 0; start < products.length; start += 6) {
+          const batch = products.slice(start, start + 6);
+          const photos = await Promise.all(batch.map(p =>
+            window.TorqueDocumentos ? window.TorqueDocumentos.catalog(p.imagem).catch(() => null) : null));
+          for (let j = 0; j < batch.length; j += 2) {
+            const row = batch.slice(j, j + 2);
+            doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5);
+            const titles = row.map(p => doc.splitTextToSize(String(p.nome || ''), col - 22));
+            const h = Math.max(20, 10 + 4 * Math.max(...titles.map(lines => lines.length)));
+            const first = start === 0 && j === 0;
+            const before = page;
+            ensure(h + (first ? 11 : 0));
+            if (first || before !== page) groupTitle(ln);
+            row.forEach((p, i) => {
+              const x = M + i * (col + gutter);
+              let photo = photos[j + i];
+              if (photo) {
+                try { doc.addImage(photo, 'JPEG', x + 1, y + 2, 16, 16, 'tf-' + (processed + j + i)); }
+                catch (_) { photo = null; }
+              }
+              if (!photo) missing++;
+              const tx = x + (photo ? 20 : 2);
+              doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(40, 40, 50);
+              doc.text(titles[i], tx, y + 6);
+              doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...gray);
+              doc.text(String(p.codigo || ''), tx, y + h - 4);
+              doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...violet);
+              doc.text(money(p.preco), x + col - 2, y + h - 4, { align: 'right' });
+              doc.setDrawColor(232, 232, 238); doc.line(x, y + h, x + col, y + h);
+            });
+            y += h;
+          }
+          processed += batch.length;
+          if (btn) btn.textContent = `Gerando… ${processed}/${list.length}`;
+        }
         y += 3;
-      });
+      }
       footer(page);
       const nm = 'catalogo-torque-fitness' + (viewName ? '-' + viewName.replace(/\s+/g, '-').toLowerCase() : '') + '.pdf';
-      await entregarPdfArquivo(new File([doc.output('blob')], nm, { type: 'application/pdf' }), 'cat-' + nm);
-      toast('Catálogo gerado!');
+      await entregarPdfArquivo(new File([doc.output('blob')], nm, { type: 'application/pdf' }), catalogKey);
+      toast(missing ? `Catálogo gerado. Fotos indisponíveis em ${missing} de ${list.length} itens.` : 'Catálogo gerado!');
     } catch (e) {
       console.error(e); toast('Não foi possível gerar o PDF agora.');
     } finally {
@@ -1414,7 +1547,7 @@
     const hoje = new Date(); const val = new Date(Date.now() + 7 * 864e5);
     const dstr = d => d.toLocaleDateString('pt-BR');
     const numero = 'ORC-' + hoje.toISOString().slice(2, 10).replace(/-/g, '') + '-' + Date.now().toString(36).slice(-4).toUpperCase();
-    const thumb = p => p.imagem
+    const thumb = p => window.TorqueDocumentos ? window.TorqueDocumentos.thumb(p.imagem, esc) : p.imagem
       ? `<img class="qd__thumb" src="${esc(p.imagem)}" alt="" onerror="this.style.visibility='hidden'"/>`
       : `<span class="qd__thumb qd__thumb--ph"></span>`;
     const rows = lines.map(l => `
@@ -1471,7 +1604,8 @@
       loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js')
     ]), 22000, 'o carregamento dos componentes');
     // espera as fotos dos itens carregarem (senão saem em branco na captura)
-    await Promise.all(Array.from(built.el.querySelectorAll('img')).map(im => im.complete
+    if (window.TorqueDocumentos) await window.TorqueDocumentos.ready(built.el);
+    else await Promise.all(Array.from(built.el.querySelectorAll('img')).map(im => im.complete
       ? Promise.resolve()
       : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 6000); })));
     const canvas = await comPrazo(
@@ -1610,7 +1744,7 @@
     if (items.length < 2) { toast('Selecione ao menos 2 equipamentos.'); return; }
     const maxN = Math.max(1, Math.floor(PARAMS.parcelasMax || 48));
     const head = `<th></th>` + items.map(p => `<th>
-      <div class="cmpcol">${p.imagem ? `<img src="${esc(p.imagem)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"/>` : `<div class="cmpcol__ph"></div>`}
+      <div class="cmpcol">${p.imagem ? studioImage(p.imagem) : `<div class="cmpcol__ph"></div>`}
       <b>${esc(p.nome)}</b><button class="cmpcol__rm" data-cmprm="${esc(p.codigo)}" type="button" title="Tirar da comparação">✕</button></div></th>`).join('');
     const row = (lab, fn) => `<tr><td class="cmprow__lab">${lab}</td>${items.map(p => `<td>${fn(p)}</td>`).join('')}</tr>`;
     const body = `<div class="cmpscroll"><table class="cmptable"><thead><tr>${head}</tr></thead><tbody>
@@ -1751,6 +1885,35 @@
     window.addEventListener('scroll', upd, { passive: true });
     btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: motionReduced() ? 'auto' : 'smooth' }));
     upd();
+  })();
+
+  // Durante a navegação pela grade, os atalhos ficam fora das fotos.
+  (function dockPhotoActions() {
+    if (!('IntersectionObserver' in window)) return;
+    const header = $('#nav .nav__actions');
+    const wpp = $('#wppFloat'), top = $('#toTop');
+    const anchor = document.createComment('atalhos da vitrine');
+    wpp.before(anchor);
+    const compact = window.matchMedia('(max-width: 1450px)');
+    const visible = new Set();
+    function update() {
+      const dock = compact.matches && visible.size > 0;
+      if (dock === header.contains(wpp)) return;
+      $('#nav').classList.toggle('tf-grid-visible', dock);
+      if (dock) header.prepend(top, wpp);
+      else anchor.after(wpp, top);
+    }
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (e.isIntersecting) visible.add(e.target);
+        else visible.delete(e.target);
+      });
+      update();
+    });
+    observer.observe($('#prodGrid'));
+    observer.observe($('#recent'));
+    if (compact.addEventListener) compact.addEventListener('change', update);
+    else compact.addListener(update);
   })();
 
   /* ---------- toast ---------- */

@@ -1917,7 +1917,8 @@
     lastQuoteNumero = numero;
 
     const logo = `<svg class="qd__logo" viewBox="0 0 227 271" fill="#8B5CF6"><g transform="translate(0,271) scale(0.1,-0.1)"><path d="M130 2617 c-50 -26 -50 -19 -50 -685 0 -686 -2 -669 61 -691 34 -12 367 -14 406 -3 12 4 105 84 205 178 533 498 494 463 524 455 38 -10 70 -54 58 -81 -5 -11 -268 -262 -584 -558 -586 -547 -620 -584 -652 -682 -6 -19 -13 -125 -15 -236 -6 -224 -3 -234 62 -234 30 0 96 59 706 630 601 563 677 630 703 628 18 -2 37 -14 50 -31 19 -26 19 -30 5 -55 -8 -15 -289 -283 -624 -597 l-609 -570 887 -3 c609 -1 894 1 908 8 19 11 20 24 17 973 -3 944 -4 963 -24 1023 -88 255 -268 427 -539 511 l-90 27 -690 3 c-546 3 -695 1 -715 -10z"/></g></svg>`;
-    const thumb = p => p.imagem
+    const fotos = window.TorqueDocumentos;
+    const thumb = p => fotos ? fotos.thumb(fotos.source(p.imagem, p.codigo), esc) : p.imagem
       ? `<img class="qd__thumb" src="${esc(p.imagem)}" alt="" onerror="this.style.visibility='hidden'"/>`
       : `<span class="qd__thumb qd__thumb--ph"></span>`;
 
@@ -2090,6 +2091,7 @@
     const jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
     if (!jsPDFCtor) throw new Error('jsPDF indisponível');
     avisar('Capturando o documento…');
+    if (window.TorqueDocumentos) await window.TorqueDocumentos.ready(el);
     const canvas = await comPrazo(
       html2canvas(el, { scale: escalaSegura(el, 2), backgroundColor: '#ffffff', useCORS: true, imageTimeout: 6000 }),
       25000, 'a captura do documento');
@@ -2519,6 +2521,7 @@
       toast('Gerando imagem…');
       await comPrazo(loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'), 22000, 'o carregamento dos componentes');
       const el = $('#quoteDoc');
+      if (window.TorqueDocumentos) await window.TorqueDocumentos.ready(el);
       const canvas = await comPrazo(html2canvas(el, { scale: escalaSegura(el, 2), backgroundColor: '#ffffff', useCORS: true, imageTimeout: 6000 }), 25000, 'a captura do documento');
       const url = canvas.toDataURL('image/png');
       const a = document.createElement('a'); a.href = url; a.download = 'orcamento-torque.png'; a.click();
@@ -3832,7 +3835,7 @@
     const w = String((Cloud.profile && (Cloud.profile.celular || Cloud.profile.telefone)) || (P().contato && P().contato.whatsapp) || '').replace(/\D/g, '');
     const data = {
       n: o.numero || '', c: o.cliente_nome || '', v: o.vendedor_nome || (Cloud.profile && Cloud.profile.nome) || '', w: w,
-      it: (o.itens || []).map(i => ({ n: i.nome, q: i.qtd, u: i.unitario || i.preco || 0 })),
+      it: (o.itens || []).map(i => ({ k: i.codigo || undefined, n: i.nome, q: i.qtd, u: i.unitario || i.preco || 0 })),
       s: Number(o.subtotal) || 0, d: Number(o.desconto) || 0, t: Number(o.total) || 0, e: Number(o.sinal) || 0,
       p: { n: Number(o.parcelas) || 0, v: Number(o.valor_parcela) || 0 }
     };

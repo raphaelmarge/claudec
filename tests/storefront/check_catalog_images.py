@@ -20,8 +20,9 @@ BASE = f'http://127.0.0.1:{server.server_port}'
 results = []
 try:
     with sync_playwright() as p:
-        browser = p.chromium.launch()
-        for width in (320, 390, 1440):
+        import os
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'))
+        for width in (320, 390, 412, 768, 1440):
             ctx = browser.new_context(viewport={'width':width,'height':1100}, reduced_motion='reduce', service_workers='block')
             ctx.route('**/*', lambda route: route.continue_() if route.request.url.startswith(BASE + '/') else route.abort())
             page = ctx.new_page()
