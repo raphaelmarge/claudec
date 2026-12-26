@@ -1,0 +1,47 @@
+name: Prepare audited Torque equipment photographs
+on:
+  push:
+    branches: ['work/torque-studio-media-20261226']
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+      - name: Verify inputs and create media branch without intermediate files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "fe26dd30acad4f884ca6142dcb94c15353da9fac"
+          mv studio-parts "$RUNNER_TEMP/parts"
+          cp tools/studio/plate.png "$RUNNER_TEMP/plate.png"
+          git switch -c work/torque-studio-photos-20261226 fe26dd30acad4f884ca6142dcb94c15353da9fac
+          mkdir -p tools/studio
+          cp "$RUNNER_TEMP/plate.png" tools/studio/plate.png
+          echo "$(echo '4bfa45f36194366d7b6705dcac02e6c0ed9f4c3a7c0c3f77a858317f9abaddb7')  tools/studio/plate.png" | sha256sum --check
+          cat "$RUNNER_TEMP/parts"/src-?? > "$RUNNER_TEMP/media.zip"
+          echo "9f86531f944e796504c7d72e03f43b3e169a30a15556b3a6914bde9dd36dbff6  $RUNNER_TEMP/media.zip" | sha256sum --check
+          unzip -oq "$RUNNER_TEMP/media.zip"
+          cat "$RUNNER_TEMP/parts"/first-?? > "$RUNNER_TEMP/media.zip"
+          echo "ead69574d388ae8870b89119e6f4614a98636768451c4b0f83a7ef70501795a5  $RUNNER_TEMP/media.zip" | sha256sum --check
+          unzip -oq "$RUNNER_TEMP/media.zip"
+          cat "$RUNNER_TEMP/parts"/second-?? > "$RUNNER_TEMP/media.zip"
+          echo "405a4b7a543d40c64b0cb20d51520d314da49034fca7ddb696e212e0d588a0cd  $RUNNER_TEMP/media.zip" | sha256sum --check
+          unzip -oq "$RUNNER_TEMP/media.zip"
+          cat "$RUNNER_TEMP/parts"/third-?? > "$RUNNER_TEMP/media.zip"
+          echo "683150e9a708e8abd194d22f12f7f05e6b66a7b00a2e2a2cadf2763b7f87bfcf  $RUNNER_TEMP/media.zip" | sha256sum --check
+          unzip -oq "$RUNNER_TEMP/media.zip"
+          cat "$RUNNER_TEMP/parts"/fourth-?? > "$RUNNER_TEMP/media.zip"
+          echo "acd8b7723615d192e59fe9a152775f1e763e58325454b857c311134bb6c58721  $RUNNER_TEMP/media.zip" | sha256sum --check
+          unzip -oq "$RUNNER_TEMP/media.zip"
+          cat "$RUNNER_TEMP/parts"/retouch-?? > "$RUNNER_TEMP/media.zip"
+          echo "ab990bf988ddfd09ded7f54260d48000459bdda79cc303aeeef52e0502ba14e0  $RUNNER_TEMP/media.zip" | sha256sum --check
+          unzip -oq "$RUNNER_TEMP/media.zip"
+          test "$(find assets/studio -type f | wc -l)" -eq 3097
+          git add assets/studio tools/studio/plate.png
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Add 953 reviewed sets of WebP images and 238 recovered source photographs'
+          git push origin HEAD:refs/heads/work/torque-studio-photos-20261226
