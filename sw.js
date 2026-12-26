@@ -6,14 +6,17 @@
    Chamadas externas (Supabase, CDN, fontes) passam direto pela rede.
    Suba o número da versão ao mudar a estratégia.
    ============================================================ */
-const CACHE = 'torque-app-v9-series-training';
+const CACHE = 'torque-app-v10-studio';
 const SHELL = [
   './index.html',
   './css/site.css?v=20260718d',
   './css/premium.css?v=20261226a',
+  './css/estudio.css?v=20261226b',
+  './js/fotos-estudio.js?v=20261226b',
+  './js/fotos-documentos.js?v=20261226b',
   './assets/series/a7-series.webp?v=20261122d',
   './js/premium.js?v=20260905',
-  './js/site.js?v=20261122e',
+  './js/site.js?v=20261226b',
   './js/config.js?v=20260718d',
   './js/products.js?v=20260718d',
   './js/nomes.js?v=20260718d',
@@ -24,7 +27,7 @@ const SHELL = [
   './js/cloud.js?v=20261122fx',
   './js/products.js',
   './js/secure.js',
-  './js/app.js?v=20261122fx',
+  './js/app.js?v=20261226b',
   './assets/logo-torque.svg',
   './assets/hero-torque-fitness.jpg',
   './icons/icon-192.png',
@@ -53,6 +56,23 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;                      // não mexe em POST/auth
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;       // Supabase/CDN/fontes: rede direta
+
+  // As variantes usam endereços derivados da foto. Reaproveitar as miniaturas
+  // sem baixar de novo. As fotos grandes só passam pelo cache HTTP normal.
+  if (/\/assets\/studio\//.test(url.pathname)) {
+    if (!/\/[a-f0-9]{14}-(360|720)\.webp$/.test(url.pathname)) return;
+    e.respondWith((async () => {
+      const cached = await caches.match(req, {cacheName: CACHE});
+      if (cached) return cached;
+      const photo = await fetch(req);
+      if (photo.ok && photo.headers.get('content-type')?.startsWith('image/')) {
+        try { await (await caches.open(CACHE)).put(req, photo.clone()); }
+        catch (_) { /* O limite de armazenamento não deve impedir a exibição. */ }
+      }
+      return photo;
+    })());
+    return;
+  }
 
   // mesma origem: NETWORK-FIRST com {cache:'no-store'} — ignora o cache HTTP
   // do GitHub Pages e sempre traz a versão mais nova quando online; cai no

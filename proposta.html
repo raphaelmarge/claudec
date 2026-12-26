@@ -49,6 +49,26 @@
     .note{color:var(--txt-mut);font-size:.76rem;margin-top:14px;text-align:center}
   </style>
   <link rel="stylesheet" href="css/premium.css?v=20260905b" />
+  <style>
+    .tf-proposal .it{align-items:center;break-inside:avoid}
+    .it__product{display:flex;align-items:center;gap:12px;flex:1;min-width:0;overflow-wrap:anywhere}
+    .it__photo{width:76px;height:76px;object-fit:contain;flex:none;border:1px solid #9373ca57;border-radius:10px}
+    @media (max-width:600px){
+      .it__product{flex-basis:100%}
+      .it__photo{width:64px;height:64px}
+      .it__v{margin-left:auto}
+    }
+    @media print{
+      .tf-proposal{padding:0;--txt:#161321;--txt-dim:#42394f;--txt-mut:#514b61;--line:#ddd7e7;--violet:#552c9e}
+      .tf-proposal .card{padding:12px;border:none}
+      .tf-proposal .foot,.tf-proposal .tf-progress{display:none}
+      .tf-proposal .it{flex-wrap:nowrap;padding:8px 0}
+      .tf-proposal .it__product{flex:1}
+      .tf-proposal .it__photo{width:18mm;height:18mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+      .tf-proposal .tot{break-inside:avoid}
+      .tf-proposal .row--grand b{color:#342245}
+    }
+  </style>
   <script src="js/premium.js?v=20260905" defer></script>
 </head>
 <body class="tf-proposal">
@@ -62,6 +82,10 @@
     </div>
   </div>
 
+  <script src="js/products.js?v=20260718d"></script>
+  <script src="js/nomes.js?v=20260718d"></script>
+  <script src="js/fotos-estudio.js?v=20261226b"></script>
+  <script src="js/fotos-documentos.js?v=20261226b"></script>
   <script>
     (function () {
       var BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -87,8 +111,30 @@
         return;
       }
 
+      // Propostas anteriores só trazem o nome. Em caso de homônimos não
+      // atribuímos uma foto por aproximação. Nenhuma URL é aceita do link.
+      var codes = new Map(), names = new Map(), pt = window.TORQUE_NOMES_PT || {};
+      var products = (window.TORQUE_PUBLIC && window.TORQUE_PUBLIC.products) || [];
+      products.forEach(function (p) {
+        codes.set(p.codigo, p);
+        var translated = pt[String(p.nome).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()];
+        new Set([p.nome, translated]).forEach(function (name) {
+          if (name) names.set(name, names.has(name) ? null : p);
+        });
+      });
+      function foto(i) {
+        var product = i.k ? codes.get(i.k) : names.get(i.n);
+        if (!product || !product.imagem) return '';
+        var photos = window.TorqueDocumentos;
+        var image = photos ? photos.source(product.imagem, product.codigo) : product.imagem;
+        var prefix = photos && photos.base(image);
+        var src = prefix ? prefix + '-360.webp' : image;
+        var original = prefix ? ' data-original="' + esc(image) + '"' : '';
+        return '<img class="it__photo" alt="" width="76" height="76" src="' + esc(src) + '"' + original +
+          ' onerror="if(this.dataset.original){this.src=this.dataset.original;delete this.dataset.original}else{this.remove()}">';
+      }
       var itens = (d.it || []).map(function (i) {
-        return '<div class="it"><div><div class="it__n">' + esc(i.n) + '</div><div class="it__q">' + (i.q || 1) + ' × ' + money(i.u) + '</div></div>' +
+        return '<div class="it"><div class="it__product">' + foto(i) + '<div><div class="it__n">' + esc(i.n) + '</div><div class="it__q">' + esc(i.q || 1) + ' × ' + money(i.u) + '</div></div></div>' +
           '<div class="it__v">' + money((Number(i.q) || 1) * (Number(i.u) || 0)) + '</div></div>';
       }).join('');
 

@@ -76,6 +76,7 @@
   <meta name="apple-mobile-web-app-title" content="Torque Fitness" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Crect%20width%3D%27100%27%20height%3D%27100%27%20rx%3D%2722%27%20fill%3D%27%230B0B0F%27%2F%3E%3Cg%20transform%3D%27translate%2824.0%2C19.0%29%20scale%280.2288%29%27%20fill%3D%27%238B5CF6%27%3E%3Cg%20transform%3D%27translate%280%2C271%29%20scale%280.1%2C-0.1%29%27%3E%3Cpath%20d%3D%22M130%202617%20c-50%20-26%20-50%20-19%20-50%20-685%200%20-686%20-2%20-669%2061%20-691%2034%20-12%20367%20-14%20406%20-3%2012%204%20105%2084%20205%20178%20533%20498%20494%20463%20524%20455%2038%20-10%2070%20-54%2058%20-81%20-5%20-11%20-268%20-262%20-584%20-558%20-586%20-547%20-620%20-584%20-652%20-682%20-6%20-19%20-13%20-125%20-15%20-236%20-6%20-224%20-3%20-234%2062%20-234%2030%200%2096%2059%20706%20630%20601%20563%20677%20630%20703%20628%2018%20-2%2037%20-14%2050%20-31%2019%20-26%2019%20-30%205%20-55%20-8%20-15%20-289%20-283%20-624%20-597%20l-609%20-570%20887%20-3%20c609%20-1%20894%201%20908%208%2019%2011%2020%2024%2017%20973%20-3%20944%20-4%20963%20-24%201023%20-88%20255%20-268%20427%20-539%20511%20l-90%2027%20-690%203%20c-546%203%20-695%201%20-715%20-10z%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E" />
   <link rel="stylesheet" href="css/premium.css?v=20261226a" />
+  <link rel="stylesheet" href="css/estudio.css?v=20261226b" />
 </head>
 <body class="catalog-hidden">
   <a class="skip" href="#produtos" data-catalog>Pular para o catálogo</a>
@@ -446,6 +447,16 @@
     </div>
   </div>
 
+  <dialog class="tf-photo" id="photoViewer" aria-labelledby="photoTitle">
+    <div class="tf-photo__bar">
+      <strong id="photoTitle"></strong>
+      <button type="button" id="photoSource" hidden>Ver original</button>
+      <button type="button" id="photoZoom" aria-pressed="false">Ampliar</button>
+      <button type="button" id="photoClose" aria-label="Fechar foto" autofocus>✕</button>
+    </div>
+    <div class="tf-photo__frame" id="photoFrame" tabindex="0" aria-label="Foto ampliada do equipamento"></div>
+  </dialog>
+
   <!-- floating WhatsApp -->
   <a class="wpp-float" id="wppFloat" target="_blank" rel="noopener" aria-label="Falar no WhatsApp">
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9.4 3 4 8.3 4 14.9c0 2.3.6 4.4 1.8 6.3L4 29l8-2.1c1.8 1 3.9 1.5 6 1.5 6.6 0 12-5.3 12-11.9C30 8.3 24.6 3 16 3zm0 21.8c-1.9 0-3.7-.5-5.3-1.5l-.4-.2-4 1 1.1-3.9-.3-.4a9.6 9.6 0 01-1.5-5C5.6 9.2 10.3 4.7 16 4.7c5.7 0 10.4 4.5 10.4 10.2 0 5.6-4.7 9.9-10.4 9.9zm5.7-7.4c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-.9 1.1-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.5-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1.1 2.8 1.2 3c.2.2 2.1 3.3 5.2 4.6.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.2-.3-.2-.6-.4z"/></svg>
@@ -496,7 +507,9 @@
   <script src="js/products.js?v=20260718d"></script>
   <script src="js/nomes.js?v=20260718d"></script>
   <script src="js/descricoes.js?v=20260718d"></script>
-  <script src="js/site.js?v=20261122e"></script>
+  <script src="js/fotos-estudio.js?v=20261226b"></script>
+  <script src="js/fotos-documentos.js?v=20261226b"></script>
+  <script src="js/site.js?v=20261226b"></script>
   <script src="js/premium.js?v=20260905" defer></script>
   <noscript><p class="tf-noscript">Ative o JavaScript para buscar equipamentos e montar seu orçamento. As informações da marca continuam disponíveis na página <a href="sobre.html">Sobre a Torque Fitness</a>.</p></noscript>
 </body>
