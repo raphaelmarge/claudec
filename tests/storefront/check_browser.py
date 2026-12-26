@@ -5,6 +5,7 @@ from pathlib import Path
 from threading import Thread
 from urllib.parse import urlsplit
 import json
+import re
 import os
 import sys
 import traceback
@@ -76,6 +77,39 @@ with sync_playwright() as p:
             assert not errors, errors
             ctx.close()
         check(f'9 public pages, {width}px: headings, assets, no overflow, no JS errors', responsive)
+
+
+    def featured_row():
+        for width in (320,390,430,768,1440):
+            ctx = context(browser,width)
+            page = ctx.new_page()
+            page.goto(BASE+'/#destaque-a704',wait_until='networkidle')
+            card = page.locator('#destaque-a704 figure')
+            image = card.locator('img')
+            expect(image).to_be_in_viewport()
+            expect(image).to_have_attribute('src',re.compile(r'^assets/series/a7-series\.webp(?:\?|$)'))
+            image.evaluate('el => el.decode()')
+            assert image.evaluate('e=>e.naturalWidth===960 && e.naturalHeight===512 && getComputedStyle(e).objectFit==="cover"')
+            assert card.evaluate('el=>el.scrollWidth===el.clientWidth')
+            no_overflow(page)
+            action = card.get_by_role('button',name='Ver ficha da remada baixa A704')
+            expect(action).to_be_visible()
+            card.screenshot(path=str(OUT/f'destaque-a704-{width}.png'))
+            if width <= 430:
+                box = image.bounding_box()
+                page.mouse.click(box['x']+box['width']*.6,box['y']+box['height']*.5)
+            else:
+                action.press('Enter')
+            expect(page.locator('#prodModal')).to_be_visible()
+            assert '?p=A704' in page.url
+            expect(page.locator('#pmSerie')).to_contain_text('A7 Series')
+            expect(page.locator('#pmMedia img').first).to_have_attribute('src',re.compile(r'c8c9b2c0726b'))
+            page.keyboard.press('Escape')
+            expect(page.locator('#prodModal')).to_be_hidden()
+            expect(action).to_be_focused()
+            expect(page.locator('#cartCount')).to_have_text('0')
+            ctx.close()
+    check('A704 spotlight: image, keyboard, details, return focus and unchanged quote',featured_row)
 
     def purchase():
         ctx=context(browser)
@@ -184,7 +218,15 @@ with sync_playwright() as p:
         # Real 3D transforms are restricted to mouse users; reduced-motion immediately overrides them.
         page.emulate_media(reduced_motion='reduce')
         expect(page.locator('#carPause')).to_be_disabled()
-        assert page.locator('.tf-showcase').evaluate('(e)=>getComputedStyle(e).transform')=='none'
+        for selector in ('.tf-hero-media img', '.tf-story__visual img'):
+            assert page.locator(selector).evaluate('(e)=>getComputedStyle(e).transform')=='none'
+        feature = page.locator('.tf-hero-feature')
+        feature.hover()
+        assert feature.evaluate("""e => {
+            const m = new DOMMatrix(getComputedStyle(e).transform)
+            return m.m11===1 && m.m22===1 && m.m33===1 && !m.m13 && !m.m23
+                && !e.style.getPropertyValue('--tf-rx') && !e.style.getPropertyValue('--tf-ry')
+        }""")
         ctx.close()
     check('Motion preference, persistence, manual carousel, inert inactive slides and pause',motion)
 
